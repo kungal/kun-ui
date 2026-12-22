@@ -628,8 +628,17 @@ watch(filtered, () => {
           </span>
         </span>
 
-        <!-- Single, nothing selected, or every chip collapsed (`maxVisibleTags: 0`) -->
-        <span v-else class="block min-w-0 flex-1 truncate" :class="!hasSelection && 'text-foreground-muted'">
+        <!-- Single, nothing selected, or every chip collapsed (`maxVisibleTags: 0`).
+             An empty span has no line box: with no value and no placeholder the
+             combobox was 0px tall, which Playwright reports as not visible, and
+             the md trigger 32px beside a 38px KunInput. With `fullWidth` off it
+             was 0px wide too; 1ch is one digit, so no select with text widens. -->
+        <span
+          v-else
+          class="block flex-1 truncate"
+          :class="!hasSelection && 'text-foreground-muted'"
+          style="min-width: 1ch; min-height: 1lh"
+        >
           {{ triggerText }}
         </span>
       </div>

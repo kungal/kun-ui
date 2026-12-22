@@ -549,7 +549,12 @@ const isInPreviewRange = (date: Date) => {
         @keydown="onKeydown"
       >
         <KunIcon v-if="icon" :name="icon" class="text-default-500 shrink-0" />
-        <span class="block min-w-0 flex-1 truncate" :class="{ 'text-foreground-muted': !displayValue }">
+        <!-- `min-height`: `placeholder=""` leaves no line box — see KunSelect. -->
+        <span
+          class="block min-w-0 flex-1 truncate"
+          :class="{ 'text-foreground-muted': !displayValue }"
+          style="min-height: 1lh"
+        >
           {{ displayValue || resolvedPlaceholder }}
         </span>
         <div class="flex shrink-0 items-center gap-2">
