@@ -3,6 +3,7 @@ import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { thumbHashToApproximateAspectRatio, thumbHashToDataURL } from 'thumbhash'
 import { useBodyScrollLock } from '../composables/useBodyScrollLock'
+import { useKunOverlayZIndex } from '../composables/useKunOverlayZIndex'
 import { wheelDeltaPx } from '../utils/wheelDeltaPx'
 import { hasModifierKey } from '../utils/hasModifierKey'
 import KunButton from './Button.vue'
@@ -198,6 +199,23 @@ const withViewTransition = (mutate: () => void) => {
 const { lock, unlock } = useBodyScrollLock()
 let locked = false
 
+// The top layer needs no z-index, but it does need the stack slot: without one
+// a KunDrawer / KunModal underneath still read itself as topmost, and one Escape
+// closed the viewer and the drawer together. Released on the dialog's `close`
+// event, not when `isOpen` flips: the browser closes the dialog after the
+// keydown has been dispatched, and the view transition defers `dlg.close()`.
+const { claim, release } = useKunOverlayZIndex()
+let claimed = false
+const applyStack = (shouldClaim: boolean) => {
+  if (shouldClaim && !claimed) {
+    claim()
+    claimed = true
+  } else if (!shouldClaim && claimed) {
+    release()
+    claimed = false
+  }
+}
+
 watch(
   () => props.isOpen,
   (open) => {
@@ -206,6 +224,7 @@ watch(
     if (open && !dlg.open) {
       resetTransform()
       revealed.clear()
+      applyStack(true)
       withViewTransition(() => dlg.showModal())
       if (!locked) {
         lock()
@@ -231,6 +250,7 @@ watch(
 )
 
 const onDialogClose = () => {
+  applyStack(false)
   if (props.isOpen) {
     emit('update:isOpen', false)
     resetTransform()
@@ -619,6 +639,7 @@ const onDialogKeydown = (e: KeyboardEvent) => {
 
 onUnmounted(() => {
   if (locked) unlock()
+  applyStack(false)
 })
 </script>
 

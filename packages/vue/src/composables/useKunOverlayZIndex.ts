@@ -12,8 +12,9 @@
 // page — mirroring useBodyScrollLock's refcount. When the last overlay closes
 // it resets to the base so the values can't climb forever.
 //
-// (KunLightbox renders a native <dialog> in the browser's top layer, which the
-// browser already stacks by open order — so it needs none of this.)
+// (KunLightbox renders a native <dialog> in the browser's top layer, so it
+// ignores the z-index — but it still claims a slot, or the overlay under it
+// stays `isTopmost` and answers the Escape meant for the viewer.)
 
 import { computed, ref } from 'vue'
 
