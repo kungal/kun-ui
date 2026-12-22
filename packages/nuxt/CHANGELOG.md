@@ -1,5 +1,13 @@
 # @kungal/ui-nuxt
 
+## 2.66.1
+
+### Patch Changes
+
+- Updated dependencies [933908c]
+  - @kungal/ui-vue@2.66.1
+  - @kungal/ui-tokens@2.66.1
+
 ## 2.66.0
 
 ### Patch Changes
