@@ -1,3 +1,7 @@
+## 2.66.2
+
+- Version bump only, to stay in lockstep with the KunUI release train.
+
 ## 2.66.1
 
 - Version bump only, to stay in lockstep with the KunUI release train.
