@@ -59,10 +59,20 @@ import {
 
 // A group: names on the first message of each run, the avatar beside the last,
 // service messages as centred pills. Click the pinned bar to jump to the
-// pinned message and see it flash.
+// pinned message and see it flash. The @ button goes through the messages that
+// mention you (NextMoe: GET …/mentions), and is gone when none is left.
 const messages = ref(makeGroupConversation())
 const pinned = computed(() => messages.value.filter((m) => m.pinned_at))
 const list = ref<{ scrollToSeq: (seq: number) => boolean } | null>(null)
+const mentions = ref(
+  messages.value
+    .filter((m) => m.entities.some((e) => e.type === 'mention' && e.user_id === ME))
+    .map((m) => m.seq)
+)
+const nextMention = () => {
+  const seq = mentions.value.shift()
+  if (seq) list.value?.scrollToSeq(seq)
+}
 </script>
 
 <template>
@@ -77,6 +87,8 @@ const list = ref<{ scrollToSeq: (seq: number) => boolean } | null>(null)
       :current-user-id="ME"
       :reaction-options="demoReactions"
       :time-zone="DEMO_TZ"
+      :mention-count="mentions.length"
+      @jump-mention="nextMention"
     />
   </div>
 </template>
@@ -228,6 +240,7 @@ const load = async (count: number) => {
 | `lastReadSeq` | `number \| null` | `null` | The viewer's read cursor as it was when the conversation opened. The unread divider goes above the first later message someone else sent, and the list opens there. Keep it fixed while the conversation is open, or the divider walks down as messages get read. |
 | `loadingNewer` | `boolean` | `false` | The same for `load-newer`, at the bottom. |
 | `loadingOlder` | `boolean` | `false` | A `load-older` request is in flight: a spinner shows on top and no second request goes out. Without it, the list waits for the first message to change before asking again. |
+| `mentionCount` | `number` | `0` | The viewer's unread mentions in this conversation. Above 0, an @ button with the count sits over the scroll-down button and emits `jump-mention`. |
 | `peerReadSeq` | `number \| null` | `null` | The other side's read cursor: own messages at or below it show the double tick, unless they carry their own `status`. |
 | `reactionOptions` | `KunChatReactionOption[]` | `[]` | The reaction vocabulary: the menu's quick row, and the art on reaction chips. |
 | `resolveMediaUrl` | `KunChatMediaUrlResolver` | — | Turns a photo or sticker into a URL, e.g. a smaller preview. Without it the media's own `url` is shown. |
@@ -242,6 +255,7 @@ const load = async (count: number) => {
 | --- | --- | --- |
 | `action` | `action: string, message: KunChatMessage, detail: { quote?: KunChatReplyQuote; }` | A menu action, or a swipe (`reply`). `detail.quote` is set for `quote`: the selected part of the message. `copy` has already been done. |
 | `jump` | `seq: number` | A reply target that is not loaded was clicked: load around it (`around_seq`), then call `scrollToSeq(seq)`. |
+| `jump-mention` | — | The @ button was pressed: find the next unread mention, then call `scrollToSeq(seq)`, loading around it first if that returns false. |
 | `latest` | — | The scroll-down button was pressed while `hasNewer`: reload the newest page, then call `scrollToBottom()`. |
 | `link` | `url: string, event: MouseEvent` | A link in a message was clicked. |
 | `load-newer` | — | Scrolled near the bottom while `hasNewer`: fetch the page after. |

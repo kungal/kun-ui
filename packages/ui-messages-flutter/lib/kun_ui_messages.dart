@@ -122,6 +122,7 @@ class KunChatStrings {
     required this.unreadDivider,
     required this.edited,
     required this.deletedMessage,
+    required this.omittedMessage,
     required this.photo,
     required this.sticker,
     required String album,
@@ -132,6 +133,7 @@ class KunChatStrings {
     required this.loading,
     required this.scrollToBottom,
     required String scrollToBottomUnread,
+    required String jumpToMention,
     required String unreadCount,
     required this.mentioned,
     required this.pinned,
@@ -146,6 +148,7 @@ class KunChatStrings {
   })  : _senderPrefix = senderPrefix,
         _album = album,
         _scrollToBottomUnread = scrollToBottomUnread,
+        _jumpToMention = jumpToMention,
         _unreadCount = unreadCount,
         _photoFrom = photoFrom,
         _openLink = openLink,
@@ -172,6 +175,9 @@ class KunChatStrings {
 
   /// `en`: Deleted message
   final String deletedMessage;
+
+  /// `en`: Earlier message
+  final String omittedMessage;
 
   /// `en`: Photo
   final String photo;
@@ -221,6 +227,8 @@ class KunChatStrings {
 
   final String _scrollToBottomUnread;
 
+  final String _jumpToMention;
+
   final String _unreadCount;
 
   final String _photoFrom;
@@ -242,6 +250,10 @@ class KunChatStrings {
   /// `en`: Scroll to bottom, {count} new messages
   String scrollToBottomUnread({required Object count}) =>
       _scrollToBottomUnread.replaceAll('{count}', '$count');
+
+  /// `en`: Go to a message that mentions you, {count} unread
+  String jumpToMention({required Object count}) =>
+      _jumpToMention.replaceAll('{count}', '$count');
 
   /// `en`: {count} unread messages
   String unreadCount({required Object count}) =>
@@ -283,6 +295,7 @@ class KunChatComposerStrings {
     required String remaining,
     required String overLimit,
     required this.dropHint,
+    required this.mentions,
   })  : _replyTo = replyTo,
         _quoteFrom = quoteFrom,
         _remaining = remaining,
@@ -317,6 +330,9 @@ class KunChatComposerStrings {
 
   /// `en`: Drop to add photos
   final String dropHint;
+
+  /// `en`: Members to mention
+  final String mentions;
 
   final String _replyTo;
 
@@ -1488,6 +1504,7 @@ class KunMessages {
       unreadDivider: '以下为未读消息',
       edited: '已编辑',
       deletedMessage: '消息已删除',
+      omittedMessage: '较早的消息',
       photo: '图片',
       sticker: '贴纸',
       album: '{count} 张图片',
@@ -1498,6 +1515,7 @@ class KunMessages {
       loading: '加载中…',
       scrollToBottom: '回到底部',
       scrollToBottomUnread: '回到底部，{count} 条新消息',
+      jumpToMention: '跳到提到你的消息，共 {count} 条',
       unreadCount: '{count} 条未读消息',
       mentioned: '有人提到了你',
       pinned: '已置顶',
@@ -1525,6 +1543,7 @@ class KunMessages {
       remaining: '还可输入 {count} 字',
       overLimit: '超出 {count} 字',
       dropHint: '松开以添加图片',
+      mentions: '可以提到的成员',
     ),
     chatMenu: KunChatMenuStrings(
       label: '消息操作',
@@ -1790,6 +1809,7 @@ class KunMessages {
       unreadDivider: 'Unread messages',
       edited: 'edited',
       deletedMessage: 'Deleted message',
+      omittedMessage: 'Earlier message',
       photo: 'Photo',
       sticker: 'Sticker',
       album: '{count} photos',
@@ -1800,6 +1820,7 @@ class KunMessages {
       loading: 'Loading…',
       scrollToBottom: 'Scroll to bottom',
       scrollToBottomUnread: 'Scroll to bottom, {count} new messages',
+      jumpToMention: 'Go to a message that mentions you, {count} unread',
       unreadCount: '{count} unread messages',
       mentioned: 'You were mentioned',
       pinned: 'Pinned',
@@ -1827,6 +1848,7 @@ class KunMessages {
       remaining: '{count} characters left',
       overLimit: '{count} characters over the limit',
       dropHint: 'Drop to add photos',
+      mentions: 'Members to mention',
     ),
     chatMenu: KunChatMenuStrings(
       label: 'Message actions',

@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { size as floatingSize } from '@floating-ui/vue'
 import {
   cn,
+  collapseKunChatMentions,
+  editKunChatInput,
+  expandKunChatMentions,
   formatKunChatMarkdown,
+  insertKunChatMention,
+  kunChatMentionQuery,
   parseKunChatMarkdown,
+  trackKunChatInput,
   KUN_CHAT_TYPING_INTERVAL,
   type KunChatFormattedText,
+  type KunChatInput,
   type KunChatMessage,
   type KunChatReplyQuote,
+  type KunChatUser,
 } from '@kungal/ui-core'
+import KunAvatar from './Avatar.vue'
 import KunIcon from './Icon.vue'
 import KunChatText from './ChatText.vue'
 import { useKunLocale } from '../locale/useKunLocale'
-import { isImeComposing } from '../utils/imeComposition'
+import { isImeComposing, useImeComposition } from '../utils/imeComposition'
+import { scrollItemIntoView } from '../utils/scrollItemIntoView'
 import { isKunCoarsePointer } from '../composables/useKunSwipeDismiss'
+import { useKunFloating } from '../composables/useKunFloating'
+import { useKunFloatingLayer } from '../composables/useKunFloatingLayer'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
 import { kunChatMediaLabel, kunChatUserMap, resolveKunChatUser } from '../utils/chat'
 import type { KunChatComposerProps } from './types'
@@ -22,6 +36,8 @@ import type { KunChatComposerProps } from './types'
 // (**bold**, ||spoiler||, …): `send` carries them parsed into text + entities,
 // and editing a sent message formats it back — the same pair of ui-core
 // functions the Flutter port uses, so a draft round-trips across platforms.
+// Only a mention shows as something else than it is written: `@name`, for
+// `[@name](mention:42)` in the model (ui-core's mentions.ts).
 defineOptions({ name: 'KunChatComposer' })
 
 const props = withDefaults(defineProps<KunChatComposerProps>(), {
@@ -33,11 +49,14 @@ const props = withDefaults(defineProps<KunChatComposerProps>(), {
   attachments: () => [],
   accept: 'image/*',
   users: () => [],
+  mentionItems: undefined,
+  mentionLoading: false,
   maxRows: 8,
 })
 
-/** The input as typed, shortcuts included. Keep a draft as
- *  `parseKunChatMarkdown(value)` and restore it with `formatKunChatMarkdown`. */
+/** The input as typed, shortcuts included; a mention, which shows as `@name`,
+ *  is `[@name](mention:42)` here. Keep a draft as `parseKunChatMarkdown(value)`
+ *  and restore it with `formatKunChatMarkdown`. */
 const model = defineModel<string>({ default: '' })
 /** The message being replied to; the bar above the input shows it. Cleared
  *  on send and on cancel. */
@@ -67,6 +86,10 @@ const emit = defineEmits<{
   /** ↑ in an empty input: start editing your last message, as Telegram
    *  Desktop does. */
   'edit-last': []
+  /** What is typed after an `@` changed: put who matches in `mentionItems`,
+   *  the senders on screen for an empty query. Null when no mention is being
+   *  typed any more. Not debounced, and only while `mentionItems` is passed. */
+  'mention-query': [query: string | null]
 }>()
 
 defineSlots<{
@@ -77,8 +100,80 @@ defineSlots<{
 }>()
 
 const { t } = useKunLocale()
+const root = ref<HTMLElement | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+
+const input = shallowRef(collapseKunChatMentions(model.value))
+// What `input` stands for. The model reads back late (see KunAutocomplete's
+// filterOptions), so it cannot tell our own update from the site's.
+let source = model.value
+watch(model, (next) => {
+  if (next === source) return
+  source = next
+  input.value = collapseKunChatMentions(next)
+  nextTick(updateMention)
+})
+const setInput = (next: KunChatInput) => {
+  input.value = next
+  source = expandKunChatMentions(next).source
+  model.value = source
+}
+
+const { composingText, onCompositionStart, onCompositionEnd, onInput } = useImeComposition(
+  (text) => {
+    if (text === input.value.text) return
+    setInput(trackKunChatInput(input.value, text, textarea.value?.selectionEnd ?? text.length))
+  }
+)
+const onText = (event: Event) => {
+  if (event.type === 'compositionend') onCompositionEnd(event as CompositionEvent)
+  else onInput(event)
+  notifyTyping()
+  updateMention()
+}
+// Taken away mid-composition, the textarea never fires its compositionend.
+watch(
+  () => props.disabled,
+  () => (composingText.value = null)
+)
+const shown = computed(() =>
+  composingText.value === null
+    ? input.value
+    : trackKunChatInput(
+        input.value,
+        composingText.value,
+        textarea.value?.selectionEnd ?? composingText.value.length
+      )
+)
+
+// A textarea cannot style part of its text, so a layer under it repeats the
+// text, invisible, and tints the mentions.
+const mentionMarks = computed(() => {
+  const { text } = shown.value
+  const { mentions } = expandKunChatMentions(shown.value)
+  if (!mentions.length) return null
+  const parts: { text: string; mention: boolean }[] = []
+  let cursor = 0
+  for (const m of mentions) {
+    parts.push({ text: text.slice(cursor, m.offset), mention: false })
+    cursor = m.offset + m.length
+    parts.push({ text: text.slice(m.offset, cursor), mention: true })
+  }
+  parts.push({ text: text.slice(cursor), mention: false })
+  return parts
+})
+const markLayer = ref<HTMLElement | null>(null)
+const alignMarks = () => {
+  const el = textarea.value
+  const layer = markLayer.value
+  if (!el || !layer) return
+  // A scrollbar narrows the lines of the textarea alone; and WebKit's own
+  // sheet gives an iOS textarea `line-break: after-white-space`.
+  layer.style.right = `${el.offsetWidth - el.clientWidth}px`
+  layer.style.lineBreak = getComputedStyle(el).lineBreak
+  layer.scrollTop = el.scrollTop
+}
 
 const resize = () => {
   const el = textarea.value
@@ -90,8 +185,9 @@ const resize = () => {
   const max = line * props.maxRows + pad
   el.style.height = `${Math.min(el.scrollHeight, max)}px`
   el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'
+  alignMarks()
 }
-watch(model, () => nextTick(resize))
+watch(shown, () => nextTick(resize))
 onMounted(() => requestAnimationFrame(resize))
 
 // Counted on the parsed text, as the server counts it. The source is never
@@ -180,8 +276,135 @@ const submit = () => {
 const sendsOnEnter = () =>
   props.enterToSend === 'auto' ? !isKunCoarsePointer() : props.enterToSend
 
+// The mention being typed. Escape puts its `@` in `dismissed`, and no more is
+// offered for that one (text-expander-element's lookBackIndex).
+const typed = ref<{ start: number; query: string } | null>(null)
+let dismissed: number | null = null
+const activeId = ref<string | null>(null)
+
+const candidates = computed(() => {
+  const byId = new Map<string, KunChatUser>()
+  for (const u of props.mentionItems ?? []) if (u.name && !u.deleted && !byId.has(u.id)) byId.set(u.id, u)
+  return [...byId.values()]
+})
+const activeIndex = computed(() =>
+  Math.max(0, candidates.value.findIndex((u) => u.id === activeId.value))
+)
+const mentionOpen = computed(
+  () => !!typed.value && !props.disabled && (candidates.value.length > 0 || props.mentionLoading)
+)
+
+const setTyped = (next: { start: number; query: string } | null) => {
+  const prev = typed.value
+  if (next?.start === prev?.start && next?.query === prev?.query) return
+  typed.value = next
+  activeId.value = null
+  if (next?.query !== prev?.query) emit('mention-query', next ? next.query : null)
+}
+const updateMention = () => {
+  const el = textarea.value
+  // Half-composed pinyin names nobody. But a touch keyboard composes plain
+  // Latin words too, so waiting there would leave `@kun` without completion.
+  if (composingText.value !== null && !isKunCoarsePointer()) return
+  const found =
+    props.mentionItems && el && document.activeElement === el && el.selectionStart === el.selectionEnd
+      ? kunChatMentionQuery(shown.value, el.selectionStart)
+      : null
+  if (found?.start !== dismissed) dismissed = null
+  setTyped(dismissed === null ? found : null)
+}
+// The caret moves without an input event: arrows, a click, a touch handle.
+useEventListener(
+  () => (props.mentionItems && typeof document !== 'undefined' ? document : null),
+  'selectionchange',
+  updateMention
+)
+watch(
+  () => props.disabled || !props.mentionItems,
+  (off) => off && setTyped(null)
+)
+
+const placeCaret = (at: number) =>
+  nextTick(() => {
+    textarea.value?.focus()
+    textarea.value?.setSelectionRange(at, at)
+  })
+
+const pickMention = (user: KunChatUser) => {
+  const el = textarea.value
+  if (!typed.value || !el) return
+  // Up to the caret, not the query's length: a word still being composed is
+  // not in the query.
+  const { caret, ...next } = insertKunChatMention(
+    shown.value,
+    typed.value.start,
+    el.selectionEnd,
+    user
+  )
+  composingText.value = null
+  setInput(next)
+  setTyped(null)
+  placeCaret(caret)
+}
+
+const mentionPanel = ref<HTMLElement | null>(null)
+const mentionList = ref<HTMLElement | null>(null)
+const mentionListId = useKunUniqueId('kun-chat-mentions')
+useKunFloatingLayer(mentionPanel, { trigger: root })
+const { floatingStyles, transformOrigin } = useKunFloating(root, mentionPanel, {
+  placement: 'top-start',
+  open: mentionOpen,
+  offset: { mainAxis: 4, crossAxis: 8 },
+  middleware: [
+    floatingSize({
+      padding: 8,
+      apply({ rects, elements, availableHeight }) {
+        Object.assign(elements.floating.style, {
+          width: `${Math.min(320, rects.reference.width - 16)}px`,
+          maxHeight: `${Math.max(0, Math.min(264, availableHeight))}px`,
+        })
+      },
+    }),
+  ],
+})
+
+const onMentionKey = (event: KeyboardEvent) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false
+  const list = candidates.value
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'ArrowUp': {
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      const next = (activeIndex.value + step + list.length) % list.length
+      activeId.value = list[next]?.id ?? null
+      nextTick(() =>
+        scrollItemIntoView(
+          mentionList.value,
+          mentionList.value?.querySelector('[aria-selected="true"]')
+        )
+      )
+      break
+    }
+    // Swallowed while there is only the spinner, too: it would have sent the
+    // half-typed name.
+    case 'Enter':
+    case 'Tab':
+      if (list[activeIndex.value]) pickMention(list[activeIndex.value]!)
+      break
+    case 'Escape':
+      dismissed = typed.value?.start ?? null
+      setTyped(null)
+      break
+    default:
+      return false
+  }
+  event.preventDefault()
+  return true
+}
+
 const onKeydown = (event: KeyboardEvent) => {
   if (isImeComposing(event)) return
+  if (mentionOpen.value && onMentionKey(event)) return
   if (event.key === 'Enter') {
     const send = sendsOnEnter() ? !event.shiftKey : event.ctrlKey || event.metaKey
     if (send) {
@@ -191,17 +414,17 @@ const onKeydown = (event: KeyboardEvent) => {
   } else if (event.key === 'Escape' && bar.value) {
     event.preventDefault()
     cancelBar()
-  } else if (event.key === 'ArrowUp' && !model.value && !editing.value) {
+  } else if (event.key === 'ArrowUp' && !input.value.text && !editing.value) {
     event.preventDefault()
     emit('edit-last')
   }
 }
 
 let lastTyping = 0
-const onInput = () => {
+const notifyTyping = () => {
   if (editing.value) return
   const now = Date.now()
-  if (model.value && now - lastTyping >= KUN_CHAT_TYPING_INTERVAL) {
+  if (input.value.text && now - lastTyping >= KUN_CHAT_TYPING_INTERVAL) {
     lastTyping = now
     emit('typing')
   }
@@ -252,19 +475,17 @@ defineExpose({
   /** Insert text at the caret, e.g. an emoji from a picker. */
   insertText: (text: string) => {
     const el = textarea.value
-    const start = el?.selectionStart ?? model.value.length
-    const end = el?.selectionEnd ?? model.value.length
-    model.value = model.value.slice(0, start) + text + model.value.slice(end)
-    nextTick(() => {
-      el?.focus()
-      el?.setSelectionRange(start + text.length, start + text.length)
-    })
+    const start = el?.selectionStart ?? input.value.text.length
+    const end = el?.selectionEnd ?? input.value.text.length
+    setInput(editKunChatInput(input.value, start, end, text))
+    placeCaret(start + text.length)
   },
 })
 </script>
 
 <template>
   <div
+    ref="root"
     class="kun-chat-composer bg-content1 border-default/20 relative border-t px-2 py-2"
     @dragenter="onDragEnter"
     @dragover="onDragOver"
@@ -353,19 +574,52 @@ defineExpose({
         @change="onPick"
       />
       <slot name="prefix" />
-      <textarea
-        ref="textarea"
-        v-model="model"
-        rows="1"
-        :placeholder="placeholder ?? t('chatComposer.placeholder')"
-        :aria-label="placeholder ?? t('chatComposer.placeholder')"
-        :aria-describedby="showCounter ? counterId : undefined"
-        class="bg-default/10 placeholder:text-foreground-muted focus:bg-default/15 min-w-0 flex-1 resize-none rounded-kun-lg px-3 py-2 text-base leading-6 outline-none transition-colors"
-        :style="{ overflowY: 'hidden' }"
-        @keydown="onKeydown"
-        @input="onInput"
-        @paste="onPaste"
-      />
+      <div class="relative min-w-0 flex-1">
+        <!-- The padding and type classes are the textarea's own, or the marks
+             drift off the names. -->
+        <div
+          v-if="mentionMarks"
+          ref="markLayer"
+          aria-hidden="true"
+          class="px-3 py-2 text-base leading-6"
+          :style="{
+            position: 'absolute',
+            inset: 0,
+            overflow: 'hidden',
+            color: 'transparent',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'break-word',
+            pointerEvents: 'none',
+            userSelect: 'none',
+          }"
+        >
+          <span v-for="(part, i) in mentionMarks" :key="i" :class="part.mention && 'bg-primary/20 rounded-kun-sm'">{{ part.text }}</span>
+          <br />
+        </div>
+        <textarea
+          ref="textarea"
+          :value="composingText ?? input.text"
+          rows="1"
+          :placeholder="placeholder ?? t('chatComposer.placeholder')"
+          :aria-label="placeholder ?? t('chatComposer.placeholder')"
+          :aria-describedby="showCounter ? counterId : undefined"
+          :aria-autocomplete="mentionItems ? 'list' : undefined"
+          :aria-haspopup="mentionItems ? 'listbox' : undefined"
+          :aria-controls="mentionOpen ? mentionListId : undefined"
+          :aria-activedescendant="
+            mentionOpen && candidates.length ? `${mentionListId}-${activeIndex}` : undefined
+          "
+          class="bg-default/10 placeholder:text-foreground-muted focus:bg-default/15 relative block w-full resize-none rounded-kun-lg px-3 py-2 text-base leading-6 outline-none transition-colors"
+          :style="{ overflowY: 'hidden' }"
+          @keydown="onKeydown"
+          @compositionstart="onCompositionStart"
+          @compositionend="onText"
+          @input="onText"
+          @scroll.passive="alignMarks"
+          @blur="setTyped(null)"
+          @paste="onPaste"
+        />
+      </div>
       <slot name="suffix" />
       <span
         v-if="showCounter"
@@ -402,5 +656,58 @@ defineExpose({
     >
       {{ t('chatComposer.dropHint') }}
     </div>
+
+    <Teleport to="body">
+      <Transition
+        enter-active-class="transition duration-kun-base ease-kun-out"
+        enter-from-class="opacity-0 scale-95"
+        leave-active-class="transition duration-kun-exit ease-kun-in"
+        leave-to-class="opacity-0 scale-95"
+      >
+        <!-- Focus stays in the input, where the keys are handled. -->
+        <div
+          v-if="mentionOpen"
+          ref="mentionPanel"
+          data-kun-overlay
+          class="bg-content1 z-kun-popover flex flex-col overflow-hidden rounded-kun-lg p-1 shadow-kun-md"
+          :style="[floatingStyles, { transformOrigin }]"
+          @mousedown.prevent
+        >
+          <ul
+            :id="mentionListId"
+            ref="mentionList"
+            role="listbox"
+            :aria-label="t('chatComposer.mentions')"
+            :aria-busy="mentionLoading || undefined"
+            class="scrollbar-hide min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-kun-sm text-sm"
+          >
+            <li
+              v-for="(user, i) in candidates"
+              :id="`${mentionListId}-${i}`"
+              :key="user.id"
+              role="option"
+              :aria-selected="i === activeIndex"
+              :class="
+                cn(
+                  'text-foreground flex cursor-pointer items-center gap-2 rounded-kun-md px-2 py-1.5 select-none',
+                  i === activeIndex && 'bg-default-100'
+                )
+              "
+              @mousemove="activeId = user.id"
+              @click="pickMention(user)"
+            >
+              <KunAvatar
+                :user="{ id: 0, name: user.name, avatar: user.avatar }"
+                :is-navigation="false"
+              />
+              <span class="min-w-0 flex-1 truncate">{{ user.name }}</span>
+            </li>
+          </ul>
+          <div v-if="mentionLoading" class="text-default-500 flex shrink-0 justify-center py-2">
+            <KunIcon name="svg-spinners:90-ring-with-bg" class="text-xl" :aria-label="t('chat.loading')" />
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>

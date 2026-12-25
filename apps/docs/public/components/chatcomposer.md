@@ -87,6 +87,62 @@ const onEdit = (m: KunChatFormattedText) => (log.value = `edit:${m.text}`)
 </template>
 ```
 
+### Mention.vue
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+import type { KunChatFormattedText, KunChatUser } from '@kungal/ui-vue'
+import { ME, demoUsers } from '~/utils/chatDemo'
+import { KUN_AVATAR_POOL } from '~/utils/avatarPool'
+
+// Type @ in the text. `mention-query` hands over what follows it: the senders
+// already on screen answer at once, the rest of the group comes from the
+// server (NextMoe: GET /conversations/{id}/members?q=), after a pause in the
+// typing. ↑ ↓ choose, Enter or Tab inserts, Esc puts the list away.
+const onScreen = demoUsers.filter((u) => u.id !== ME && !u.deleted)
+const group: KunChatUser[] = [
+  '雪之下小夏', '雪村千鹤', 'Kun Moe', 'KunKun [bot]', '樱井', '月岛雫', '夏目蓝', '白河琴理', 'Ayanami', 'Sora',
+].map((name, i) => ({ id: String(2001 + i), name, avatar: KUN_AVATAR_POOL[i + 16]! }))
+
+const items = ref<KunChatUser[]>([])
+const loading = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(timer))
+
+const onQuery = (query: string | null) => {
+  clearTimeout(timer)
+  const matches = (u: KunChatUser) => u.name.toLowerCase().includes((query ?? '').toLowerCase())
+  items.value = query === null ? [] : onScreen.filter(matches)
+  loading.value = !!query
+  if (!query) return
+  timer = setTimeout(() => {
+    items.value = [...items.value, ...group.filter(matches)]
+    loading.value = false
+  }, 500)
+}
+
+const draft = ref('[@雪之下小春](mention:1002) 第三章润色好了吗?')
+const sent = ref<KunChatFormattedText | null>(null)
+</script>
+
+<template>
+  <div class="w-full border-default/20 overflow-hidden rounded-kun-lg border">
+    <pre
+      v-if="sent"
+      class="bg-default-100 max-h-48 overflow-auto p-3 text-xs"
+    >{{ JSON.stringify(sent, null, 2) }}</pre>
+    <KunChatComposer
+      v-model="draft"
+      :mention-items="items"
+      :mention-loading="loading"
+      @mention-query="onQuery"
+      @send="(m) => (sent = m)"
+    />
+  </div>
+</template>
+```
+
 ### Attachments.vue
 
 ```vue
@@ -197,7 +253,9 @@ const draft = ref(`${'这是一段很长的攻略。'.repeat(398)}**结尾**`)
 | `enterToSend` | `boolean \| "auto"` | `"auto"` | Enter sends and Shift+Enter breaks the line, or the reverse. `auto`: Enter sends with a fine pointer, breaks the line on a touch screen. |
 | `maxLength` | `number` | `4096` | Longest message, counted on the parsed text. The counter shows in the last 200. |
 | `maxRows` | `number` | `8` | Growth limit of the input, in lines, before it scrolls. |
-| `modelValue` | `string` | `""` | The input as typed, shortcuts included. Keep a draft as `parseKunChatMarkdown(value)` and restore it with `formatKunChatMarkdown`. |
+| `mentionItems` | `KunChatUser[]` | — | Who can be mentioned, for the text in the last `mention-query`: they are listed as given, not filtered again; only a repeated id is dropped. Passing it, even empty, turns on completion of `@`; leave it out where nobody can be mentioned. |
+| `mentionLoading` | `boolean` | `false` | More `mentionItems` are on their way: a spinner shows under those there are. |
+| `modelValue` | `string` | `""` | The input as typed, shortcuts included; a mention, which shows as `@name`, is `[@name](mention:42)` here. Keep a draft as `parseKunChatMarkdown(value)` and restore it with `formatKunChatMarkdown`. |
 | `placeholder` | `string` | `locale chatComposer.placeholder` | Placeholder text. |
 | `quote` | `KunChatReplyQuote \| null` | `null` | The quoted part of `replyTo`, from the message menu's `quote`. |
 | `replyTo` | `KunChatMessage \| null` | `null` | The message being replied to; the bar above the input shows it. Cleared on send and on cancel. |
@@ -210,6 +268,7 @@ const draft = ref(`${'这是一段很长的攻略。'.repeat(398)}**结尾**`)
 | `attach` | `files: File[]` | Files were picked, pasted or dropped: upload them and list them in `attachments`. |
 | `edit` | `message: KunChatFormattedText, target: KunChatMessage` | Save an edit of `target`. Editing ends and the draft comes back. |
 | `edit-last` | — | ↑ in an empty input: start editing your last message, as Telegram Desktop does. |
+| `mention-query` | `query: string \| null` | What is typed after an `@` changed: put who matches in `mentionItems`, the senders on screen for an empty query. Null when no mention is being typed any more. Not debounced, and only while `mentionItems` is passed. |
 | `remove-attachment` | `key: string` | The × of an attachment was clicked. |
 | `retry-attachment` | `key: string` | A failed attachment (`error`) was clicked: upload it again. |
 | `send` | `message: KunChatFormattedText` | Send a new message. The input is cleared and the reply consumed. |

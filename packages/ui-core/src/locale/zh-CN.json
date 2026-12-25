@@ -38,6 +38,7 @@
       "unreadDivider": "以下为未读消息",
       "edited": "已编辑",
       "deletedMessage": "消息已删除",
+      "omittedMessage": "较早的消息",
       "photo": "图片",
       "sticker": "贴纸",
       "album": "{count} 张图片",
@@ -48,6 +49,7 @@
       "loading": "加载中…",
       "scrollToBottom": "回到底部",
       "scrollToBottomUnread": "回到底部，{count} 条新消息",
+      "jumpToMention": "跳到提到你的消息，共 {count} 条",
       "unreadCount": "{count} 条未读消息",
       "mentioned": "有人提到了你",
       "pinned": "已置顶",
@@ -74,7 +76,8 @@
       "cancelEdit": "取消编辑",
       "remaining": "还可输入 {count} 字",
       "overLimit": "超出 {count} 字",
-      "dropHint": "松开以添加图片"
+      "dropHint": "松开以添加图片",
+      "mentions": "可以提到的成员"
     },
     "chatMenu": {
       "label": "消息操作",

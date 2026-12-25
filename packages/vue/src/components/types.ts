@@ -2295,7 +2295,8 @@ export interface KunChatBubbleProps {
    *  it the media's own `url` is shown. */
   resolveMediaUrl?: KunChatMediaUrlResolver
   /** Finds a loaded message by seq — the text a "pinned a message" service
-   *  line quotes. */
+   *  line quotes, and what a reply preview shows when the server left the
+   *  text out (`reply_to.omitted`). */
   resolveMessage?: (seq: number) => KunChatMessage | undefined
   /** IANA zone for the timestamp. Pass it when server-rendering, or the
    *  server's zone and the reader's disagree and hydration mismatches. */
@@ -2355,6 +2356,10 @@ export interface KunChatMessageListProps {
   /** Unread count on the scroll-down button. Defaults to the messages of
    *  others below the read position that the list has seen. */
   unreadCount?: number
+  /** The viewer's unread mentions in this conversation. Above 0, an @ button
+   *  with the count sits over the scroll-down button and emits
+   *  `jump-mention`. */
+  mentionCount?: number
   /** Swipe a bubble left to reply, on touch screens. */
   swipeToReply?: boolean
   /** IANA zone for times and day boundaries. Pass it when server-rendering,
@@ -2447,6 +2452,14 @@ export interface KunChatComposerProps {
   accept?: string
   /** Users, to name whoever a reply is to. */
   users?: KunChatUser[]
+  /** Who can be mentioned, for the text in the last `mention-query`: they are
+   *  listed as given, not filtered again; only a repeated id is dropped.
+   *  Passing it, even empty, turns on completion of `@`; leave it out where
+   *  nobody can be mentioned. */
+  mentionItems?: KunChatUser[]
+  /** More `mentionItems` are on their way: a spinner shows under those there
+   *  are. */
+  mentionLoading?: boolean
   /** Growth limit of the input, in lines, before it scrolls. */
   maxRows?: number
 }

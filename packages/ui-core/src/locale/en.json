@@ -38,6 +38,7 @@
       "unreadDivider": "Unread messages",
       "edited": "edited",
       "deletedMessage": "Deleted message",
+      "omittedMessage": "Earlier message",
       "photo": "Photo",
       "sticker": "Sticker",
       "album": "{count} photos",
@@ -48,6 +49,7 @@
       "loading": "Loading…",
       "scrollToBottom": "Scroll to bottom",
       "scrollToBottomUnread": "Scroll to bottom, {count} new messages",
+      "jumpToMention": "Go to a message that mentions you, {count} unread",
       "unreadCount": "{count} unread messages",
       "mentioned": "You were mentioned",
       "pinned": "Pinned",
@@ -74,7 +76,8 @@
       "cancelEdit": "Cancel editing",
       "remaining": "{count} characters left",
       "overLimit": "{count} characters over the limit",
-      "dropHint": "Drop to add photos"
+      "dropHint": "Drop to add photos",
+      "mentions": "Members to mention"
     },
     "chatMenu": {
       "label": "Message actions",

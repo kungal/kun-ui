@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import {
   cn,
   layoutKunChatAlbum,
+  sliceKunChatEntities,
   type KunChatMessage,
   type KunChatPhoto,
   type KunChatReaction,
@@ -170,7 +171,21 @@ const openPhoto = (index: number) => {
   lightboxOpen.value = true
 }
 
-const reply = computed(() => props.message.reply_to)
+// A group push goes to everyone unchanged, so its reply preview leaves out
+// what the strictest member may not see; a target this viewer has loaded is one
+// they may. Cut to the length the server cuts a preview to.
+const PREVIEW_LENGTH = 120
+const reply = computed(() => {
+  const r = props.message.reply_to
+  const target = r?.omitted && !r.deleted ? props.resolveMessage?.(r.seq) : undefined
+  if (!r || !target) return r
+  return {
+    ...r,
+    ...sliceKunChatEntities(target.text, target.entities, 0, PREVIEW_LENGTH),
+    media_type: target.media?.type ?? null,
+    omitted: false,
+  }
+})
 const replySender = computed(() =>
   reply.value ? resolveKunChatUser(users.value, reply.value.sender_id, t) : null
 )
@@ -333,6 +348,9 @@ const mediaMetaClass =
       </span>
       <span v-if="reply.deleted" class="text-foreground-muted italic">
         {{ t('chat.deletedMessage') }}
+      </span>
+      <span v-else-if="reply.omitted" class="text-foreground-muted italic">
+        {{ t('chat.omittedMessage') }}
       </span>
       <span v-else class="text-foreground/80 block max-w-full truncate [:where(&)_*]:text-inherit">
         <KunChatText

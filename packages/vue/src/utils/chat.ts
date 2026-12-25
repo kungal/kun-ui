@@ -226,6 +226,8 @@ export const kunChatServiceText = (message: KunChatMessage, ctx: KunChatServiceC
     }
     case 'joined_by_link':
       return t('chatService.joinedByLink', { actor })
+    case 'member_joined':
+      return t('chatService.memberJoined', { actor })
     default:
       return message.text
   }

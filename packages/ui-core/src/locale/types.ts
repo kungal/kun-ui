@@ -32,7 +32,7 @@ export interface KunMessages {
   }
   /** The KunChat* components. `senderPrefix` takes `{name}` and includes its
    *  punctuation, as does `draft`; `album`, `scrollToBottomUnread`,
-   *  `unreadCount` and `members` take `{count}`; `photoFrom` takes `{name}`; `openLink` takes
+   *  `jumpToMention`, `unreadCount` and `members` take `{count}`; `photoFrom` takes `{name}`; `openLink` takes
    *  `{url}`; `reactionCount` takes `{label}` and `{count}`. */
   chat: {
     deletedUser: string
@@ -43,6 +43,7 @@ export interface KunMessages {
     unreadDivider: string
     edited: string
     deletedMessage: string
+    omittedMessage: string
     photo: string
     sticker: string
     album: string
@@ -53,6 +54,7 @@ export interface KunMessages {
     loading: string
     scrollToBottom: string
     scrollToBottomUnread: string
+    jumpToMention: string
     unreadCount: string
     mentioned: string
     pinned: string
@@ -82,6 +84,7 @@ export interface KunMessages {
     remaining: string
     overLimit: string
     dropHint: string
+    mentions: string
   }
   chatMenu: {
     label: string

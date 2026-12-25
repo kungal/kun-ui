@@ -56,6 +56,7 @@ const props = withDefaults(defineProps<KunChatMessageListProps>(), {
   resolveMediaUrl: undefined,
   actions: undefined,
   unreadCount: undefined,
+  mentionCount: 0,
   swipeToReply: true,
   timeZone: undefined,
   ariaLabel: undefined,
@@ -75,6 +76,9 @@ const emit = defineEmits<{
   /** A reply target that is not loaded was clicked: load around it
    *  (`around_seq`), then call `scrollToSeq(seq)`. */
   jump: [seq: number]
+  /** The @ button was pressed: find the next unread mention, then call
+   *  `scrollToSeq(seq)`, loading around it first if that returns false. */
+  'jump-mention': []
   /** A menu action, or a swipe (`reply`). `detail.quote` is set for `quote`:
    *  the selected part of the message. `copy` has already been done. */
   action: [action: string, message: KunChatMessage, detail: { quote?: KunChatReplyQuote }]
@@ -940,6 +944,30 @@ defineExpose({
         <slot name="footer" />
       </div>
     </div>
+
+    <!-- Rides up when the scroll-down button appears under it. Its place is the
+         `transform`; the entrance moves the separate `translate` property. -->
+    <Transition
+      enter-from-class="opacity-0 translate-y-2"
+      leave-to-class="opacity-0 translate-y-2"
+    >
+      <button
+        v-if="mentionCount > 0"
+        type="button"
+        class="bg-content1 text-default-600 hover:text-foreground absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full shadow-kun-md transition duration-kun-base ease-kun-out motion-reduce:transition-none"
+        :style="{ transform: showFab ? 'translateY(-3.5rem)' : 'none' }"
+        :aria-label="t('chat.jumpToMention', { count: mentionCount })"
+        @click="emit('jump-mention')"
+      >
+        <KunIcon name="lucide:at-sign" class="text-xl" />
+        <span
+          aria-hidden="true"
+          class="bg-primary text-primary-foreground absolute -top-2.5 left-1/2 min-w-5 -translate-x-1/2 rounded-full px-1.5 text-center text-xs leading-5 font-medium tabular-nums"
+        >
+          {{ mentionCount > 999 ? '999+' : mentionCount }}
+        </span>
+      </button>
+    </Transition>
 
     <Transition
       enter-active-class="transition duration-kun-base ease-kun-out"

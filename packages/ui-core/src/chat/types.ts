@@ -83,6 +83,10 @@ export interface KunChatReplyTo {
   media_type: string | null
   /** The target was deleted for everyone; render "message deleted". */
   deleted: boolean
+  /** Groups (chat spec 1.3.0): the target is older than some member may see,
+   *  so the server left its text out. Not the same as `deleted`: the message
+   *  is still there, and the viewer may well be allowed to read it. */
+  omitted?: boolean
 }
 
 /** A reply that quotes only part of its target. `offset` is where the quote
@@ -102,6 +106,9 @@ export type KunChatServiceAction =
   | { type: 'photo_changed' }
   | { type: 'message_pinned'; seq: number }
   | { type: 'joined_by_link' }
+  /** Chat spec 1.3.1: joined from the public directory, or accepted an
+   *  invitation. */
+  | { type: 'member_joined' }
 
 export type KunChatServiceActionType = KunChatServiceAction['type']
 

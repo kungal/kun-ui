@@ -55,7 +55,9 @@ import { DEMO_TZ, ME, demoMessage, demoReplyTo, demoTime, demoUsers } from '~/ut
 
 // The server embeds `reply_to` (the replied-to message's first 120 characters)
 // and, for a partial quote, `reply_quote`. Clicking the preview emits
-// `reply-click` with the seq — the list scrolls there.
+// `reply-click` with the seq — the list scrolls there. In a group whose history
+// is closed to new members, the server leaves out the text of an old target
+// (`omitted`); it still shows here when `resolveMessage` finds the message.
 const original = demoMessage('1002', demoTime(0, '10:35'), '最后那个反转你猜到了吗?原来||列车长就是白本人||')
 const reply = demoMessage(ME, demoTime(0, '10:41'), '猜到一半,第三章那封信就有暗示了', {
   reply_to: demoReplyTo(original),
@@ -67,6 +69,9 @@ const quote = demoMessage(ME, demoTime(0, '10:42'), '这句我也没想到', {
 const gone = demoMessage('1002', demoTime(0, '10:50'), '那条我删了哈哈', {
   reply_to: { ...demoReplyTo(original), text: '', entities: [], deleted: true },
 })
+const omitted = demoMessage('1003', demoTime(0, '10:52'), '这个我赞成', {
+  reply_to: { ...demoReplyTo(original), text: '', entities: [], omitted: true },
+})
 const clicked = ref<number | null>(null)
 </script>
 
@@ -76,6 +81,7 @@ const clicked = ref<number | null>(null)
     <KunChatBubble class="self-end" :message="reply" :users="demoUsers" own status="read" :time-zone="DEMO_TZ" @reply-click="(s) => (clicked = s)" />
     <KunChatBubble class="self-end" :message="quote" :users="demoUsers" own status="read" :time-zone="DEMO_TZ" @reply-click="(s) => (clicked = s)" />
     <KunChatBubble :message="gone" :users="demoUsers" :time-zone="DEMO_TZ" />
+    <KunChatBubble :message="omitted" :users="demoUsers" :time-zone="DEMO_TZ" @reply-click="(s) => (clicked = s)" />
     <code v-if="clicked" class="text-foreground-muted text-xs">reply-click → seq {{ clicked }}</code>
   </div>
 </template>
@@ -248,6 +254,7 @@ import { DEMO_TZ, ME, demoMessage, demoTime, demoUsers } from '~/utils/chatDemo'
 const service = [
   demoMessage(ME, demoTime(0, '19:00'), '', { kind: 'service', service_action: { type: 'group_created', title: 'Galgame 汉化交流' } }),
   demoMessage(ME, demoTime(0, '19:01'), '', { kind: 'service', service_action: { type: 'members_added', user_ids: ['1002', '1003', '1004'] } }),
+  demoMessage('1003', demoTime(0, '19:03'), '', { kind: 'service', service_action: { type: 'member_joined' } }),
   demoMessage('1004', demoTime(0, '19:05'), '', { kind: 'service', service_action: { type: 'title_changed', title: '汉化交流 · 校对组' } }),
   demoMessage('1005', demoTime(0, '19:06'), '', { kind: 'service', service_action: { type: 'member_left' } }),
 ]
@@ -283,7 +290,7 @@ const withContext = demoMessage('1002', demoTime(0, '21:16'), '这个补丁的�
 | `position` | `KunChatBubblePosition` | `"single"` | Where the bubble sits in its sender's run: it rounds the corners on the sender's side, and `single` / `last` draw the tail. |
 | `reactionOptions` | `KunChatReactionOption[]` | `[]` | The reaction vocabulary, to draw each reaction key. |
 | `resolveMediaUrl` | `KunChatMediaUrlResolver` | — | Turns a photo or sticker into a URL, e.g. a smaller preview. Without it the media's own `url` is shown. |
-| `resolveMessage` | `((seq: number) => KunChatMessage)` | — | Finds a loaded message by seq — the text a "pinned a message" service line quotes. |
+| `resolveMessage` | `((seq: number) => KunChatMessage)` | — | Finds a loaded message by seq — the text a "pinned a message" service line quotes, and what a reply preview shows when the server left the text out (`reply_to.omitted`). |
 | `showSender` | `boolean` | `false` | Show the sender's name on top: group chats, first of a run. |
 | `status` | `KunChatSendStatus` | — | Delivery state of an own message. The clock / tick / double tick at the bottom corner; `failed` is a button that emits `retry`. |
 | `timeZone` | `string` | — | IANA zone for the timestamp. Pass it when server-rendering, or the server's zone and the reader's disagree and hydration mismatches. |

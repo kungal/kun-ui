@@ -6,6 +6,7 @@ import { DEMO_TZ, ME, demoMessage, demoTime, demoUsers } from '~/utils/chatDemo'
 const service = [
   demoMessage(ME, demoTime(0, '19:00'), '', { kind: 'service', service_action: { type: 'group_created', title: 'Galgame 汉化交流' } }),
   demoMessage(ME, demoTime(0, '19:01'), '', { kind: 'service', service_action: { type: 'members_added', user_ids: ['1002', '1003', '1004'] } }),
+  demoMessage('1003', demoTime(0, '19:03'), '', { kind: 'service', service_action: { type: 'member_joined' } }),
   demoMessage('1004', demoTime(0, '19:05'), '', { kind: 'service', service_action: { type: 'title_changed', title: '汉化交流 · 校对组' } }),
   demoMessage('1005', demoTime(0, '19:06'), '', { kind: 'service', service_action: { type: 'member_left' } }),
 ]

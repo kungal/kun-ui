@@ -3,6 +3,8 @@ import Basic from '~/examples/chatcomposer/Basic.vue'
 import BasicSrc from '~/examples/chatcomposer/Basic.vue?raw'
 import ReplyEdit from '~/examples/chatcomposer/ReplyEdit.vue'
 import ReplyEditSrc from '~/examples/chatcomposer/ReplyEdit.vue?raw'
+import Mention from '~/examples/chatcomposer/Mention.vue'
+import MentionSrc from '~/examples/chatcomposer/Mention.vue?raw'
 import Attachments from '~/examples/chatcomposer/Attachments.vue'
 import AttachmentsSrc from '~/examples/chatcomposer/Attachments.vue?raw'
 import Limit from '~/examples/chatcomposer/Limit.vue'
@@ -26,6 +28,14 @@ import meta from '~/generated/component-meta.json'
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">回复、引用与编辑</h2>
     <Demo title="ReplyEdit.vue" :source="ReplyEditSrc"><ReplyEdit /></Demo>
+
+    <h2 class="mt-8 mb-1 text-xl font-semibold">@ 成员</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      传了 <code>mention-items</code> 才有补全,私聊不传即可。输入框里显示 <code>@名字</code>,
+      <code>v-model</code> 里是 <code>[@名字](mention:42)</code>,所以草稿和编辑照旧往返。
+      改动名字中的任何一个字,它就变回普通文字。
+    </p>
+    <Demo title="Mention.vue" :source="MentionSrc"><Mention /></Demo>
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">图片附件</h2>
     <Demo title="Attachments.vue" :source="AttachmentsSrc"><Attachments /></Demo>

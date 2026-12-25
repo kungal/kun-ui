@@ -974,7 +974,7 @@
           "name": "resolveMessage",
           "type": "((seq: number) => KunChatMessage)",
           "required": false,
-          "description": "Finds a loaded message by seq — the text a \"pinned a message\" service line quotes."
+          "description": "Finds a loaded message by seq — the text a \"pinned a message\" service line quotes, and what a reply preview shows when the server left the text out (`reply_to.omitted`)."
         },
         {
           "name": "showSender",
@@ -1092,11 +1092,24 @@
           "description": "Growth limit of the input, in lines, before it scrolls."
         },
         {
+          "name": "mentionItems",
+          "type": "KunChatUser[]",
+          "required": false,
+          "description": "Who can be mentioned, for the text in the last `mention-query`: they are listed as given, not filtered again; only a repeated id is dropped. Passing it, even empty, turns on completion of `@`; leave it out where nobody can be mentioned."
+        },
+        {
+          "name": "mentionLoading",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "More `mentionItems` are on their way: a spinner shows under those there are."
+        },
+        {
           "name": "modelValue",
           "type": "string",
           "required": false,
           "default": "\"\"",
-          "description": "The input as typed, shortcuts included. Keep a draft as `parseKunChatMarkdown(value)` and restore it with `formatKunChatMarkdown`."
+          "description": "The input as typed, shortcuts included; a mention, which shows as `@name`, is `[@name](mention:42)` here. Keep a draft as `parseKunChatMarkdown(value)` and restore it with `formatKunChatMarkdown`."
         },
         {
           "name": "placeholder",
@@ -1150,6 +1163,11 @@
           "name": "edit-last",
           "type": "",
           "description": "↑ in an empty input: start editing your last message, as Telegram Desktop does."
+        },
+        {
+          "name": "mention-query",
+          "type": "query: string | null",
+          "description": "What is typed after an `@` changed: put who matches in `mentionItems`, the senders on screen for an empty query. Null when no mention is being typed any more. Not debounced, and only while `mentionItems` is passed."
         },
         {
           "name": "remove-attachment",
@@ -1619,6 +1637,13 @@
           "description": "A `load-older` request is in flight: a spinner shows on top and no second request goes out. Without it, the list waits for the first message to change before asking again."
         },
         {
+          "name": "mentionCount",
+          "type": "number",
+          "required": false,
+          "default": "0",
+          "description": "The viewer's unread mentions in this conversation. Above 0, an @ button with the count sits over the scroll-down button and emits `jump-mention`."
+        },
+        {
           "name": "peerReadSeq",
           "type": "number | null",
           "required": false,
@@ -1672,6 +1697,11 @@
           "name": "jump",
           "type": "seq: number",
           "description": "A reply target that is not loaded was clicked: load around it (`around_seq`), then call `scrollToSeq(seq)`."
+        },
+        {
+          "name": "jump-mention",
+          "type": "",
+          "description": "The @ button was pressed: find the next unread mention, then call `scrollToSeq(seq)`, loading around it first if that returns false."
         },
         {
           "name": "latest",

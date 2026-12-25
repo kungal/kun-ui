@@ -227,7 +227,14 @@ const findPairCloser = (s: string, from: number, end: number, marker: string) =>
  * Parse composer input into message text and entities. Never throws: input
  * that is not valid shortcut syntax stays literal text.
  */
-export const parseKunChatMarkdown = (source: string): KunChatFormattedText => {
+export const parseKunChatMarkdown = (source: string): KunChatFormattedText => parse(source)
+
+/** `parseKunChatMarkdown`, also reporting where in `source` each mention is
+ *  written and the text it stands for. Internal: see mentions.ts. */
+export const parse = (
+  source: string,
+  onMention?: (start: number, end: number, text: string) => void
+): KunChatFormattedText => {
   let text = ''
   const entities: KunChatEntity[] = []
   const quotedLines: [number, number][] = []
@@ -309,6 +316,7 @@ export const parseKunChatMarkdown = (source: string): KunChatFormattedText => {
         const length = text.length - offset
         const mention = link.target.match(MENTION)
         if (length > 0) {
+          if (mention) onMention?.(i, link.end, text.slice(offset))
           entities.push(
             mention
               ? { type: 'mention', offset, length, user_id: mention[1] }

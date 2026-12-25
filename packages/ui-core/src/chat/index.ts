@@ -36,6 +36,16 @@ export {
 } from './entities.ts'
 export { parseKunChatMarkdown, formatKunChatMarkdown } from './markdown.ts'
 export {
+  collapseKunChatMentions,
+  expandKunChatMentions,
+  editKunChatInput,
+  trackKunChatInput,
+  kunChatMentionQuery,
+  insertKunChatMention,
+  type KunChatInput,
+  type KunChatInputMention,
+} from './mentions.ts'
+export {
   layoutKunChatAlbum,
   KUN_CHAT_ALBUM_SIDE,
   type KunChatAlbumSize,

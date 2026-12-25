@@ -279,12 +279,12 @@ export const makeGroupConversation = () => {
     })
   )
   push(demoMessage('1003', demoTime(1, '19:10'), '来了来了', { reactions: [{ reaction: 'salute', count: 2, reacted: true }] }))
-  push(demoMessage('1003', demoTime(1, '19:10'), '先问个问题:这周的机翻组进度怎么样了'))
+  push(demoMessage('1003', demoTime(1, '19:10'), `[@鲲](mention:${ME}) 先问个问题:这周的机翻组进度怎么样了`))
   push(demoMessage('1004', demoTime(1, '19:12'), '第二章校对完了,第三章还在润色'))
   const ask = push(demoMessage('1004', demoTime(1, '19:12'), '有兴趣帮忙校对的私聊我'))
   push(demoMessage('1002', demoTime(0, '08:40'), '我可以帮忙!日语 N2 水平够吗', { reply_to: demoReplyTo(ask) }))
   push(
-    demoMessage('1004', demoTime(0, '08:45'), '够的,欢迎~', {
+    demoMessage('1004', demoTime(0, '08:45'), `够的,欢迎~ [@鲲](mention:${ME}) 拉一下校对组`, {
       reactions: [
         { reaction: 'heart', count: 3, reacted: false },
         { reaction: 'clap', count: 1, reacted: true },
