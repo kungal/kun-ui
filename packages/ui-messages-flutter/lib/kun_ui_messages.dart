@@ -1093,7 +1093,11 @@ class KunPaginationStrings {
     required this.hintAfter,
     required this.jumpLabel,
     required this.jump,
-  }) : _page = page;
+    required String jumpOpen,
+    required this.first,
+    required this.last,
+  })  : _page = page,
+        _jumpOpen = jumpOpen;
 
   /// `en`: Pagination
   final String nav;
@@ -1116,10 +1120,22 @@ class KunPaginationStrings {
   /// `en`: Go
   final String jump;
 
+  /// `en`: First page
+  final String first;
+
+  /// `en`: Last page
+  final String last;
+
   final String _page;
+
+  final String _jumpOpen;
 
   /// `en`: Page {page}
   String page({required Object page}) => _page.replaceAll('{page}', '$page');
+
+  /// `en`: Page {page} of {total}, choose a page
+  String jumpOpen({required Object page, required Object total}) =>
+      _jumpOpen.replaceAll('{page}', '$page').replaceAll('{total}', '$total');
 }
 
 /// Strings for `KunPinInput`.
@@ -1720,6 +1736,9 @@ class KunMessages {
       hintAfter: '来进行快速翻页',
       jumpLabel: '跳转到页数',
       jump: '跳转',
+      jumpOpen: '第 {page} 页，共 {total} 页，选择页数',
+      first: '第一页',
+      last: '最后一页',
     ),
     pinInput: KunPinInputStrings(
       label: '验证码',
@@ -2026,6 +2045,9 @@ class KunMessages {
       hintAfter: 'to turn pages quickly',
       jumpLabel: 'Go to page',
       jump: 'Go',
+      jumpOpen: 'Page {page} of {total}, choose a page',
+      first: 'First page',
+      last: 'Last page',
     ),
     pinInput: KunPinInputStrings(
       label: 'Verification code',

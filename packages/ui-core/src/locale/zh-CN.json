@@ -253,7 +253,10 @@
       "hintBefore": "您可以使用",
       "hintAfter": "来进行快速翻页",
       "jumpLabel": "跳转到页数",
-      "jump": "跳转"
+      "jump": "跳转",
+      "jumpOpen": "第 {page} 页，共 {total} 页，选择页数",
+      "first": "第一页",
+      "last": "最后一页"
     },
     "pinInput": {
       "label": "验证码",

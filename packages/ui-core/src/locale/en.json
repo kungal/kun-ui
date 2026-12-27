@@ -253,7 +253,10 @@
       "hintBefore": "Use",
       "hintAfter": "to turn pages quickly",
       "jumpLabel": "Go to page",
-      "jump": "Go"
+      "jump": "Go",
+      "jumpOpen": "Page {page} of {total}, choose a page",
+      "first": "First page",
+      "last": "Last page"
     },
     "pinInput": {
       "label": "Verification code",

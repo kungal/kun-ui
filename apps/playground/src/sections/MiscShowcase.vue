@@ -2,14 +2,13 @@
 import { ref } from 'vue'
 
 const rating = ref(3)
-const page = ref(1)
 const fadeShown = ref(true)
 </script>
 
 <template>
   <section class="flex flex-col gap-5">
     <h2 class="text-lg font-semibold">
-      Copy · Rating · Brand · Pagination · ScrollShadow · FadeCard · Null · Favicon
+      Copy · Rating · Brand · ScrollShadow · FadeCard · Null · Favicon
     </h2>
 
     <div class="flex flex-wrap items-center gap-4">
@@ -22,9 +21,6 @@ const fadeShown = ref(true)
     <KunBrand name="KunUI" badge="Docs" to="#">
       <template #default />
     </KunBrand>
-
-    <h3 class="text-base font-medium">Pagination</h3>
-    <KunPagination v-model:current-page="page" :total-page="20" />
 
     <h3 class="text-base font-medium">ScrollShadow (scroll the row)</h3>
     <KunScrollShadow class-name="max-w-md">

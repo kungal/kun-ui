@@ -17,6 +17,7 @@ import ContentShowcase from './sections/ContentShowcase.vue'
 import DateShowcase from './sections/DateShowcase.vue'
 import FileShowcase from './sections/FileShowcase.vue'
 import PeopleShowcase from './sections/PeopleShowcase.vue'
+import PaginationShowcase from './sections/PaginationShowcase.vue'
 import AlertShowcase from './sections/AlertShowcase.vue'
 
 // Dark mode is driven by the `.kun-dark-mode` class on <html>: @kungal/ui-tokens
@@ -85,6 +86,7 @@ const swatch: Record<(typeof colors)[number], string> = {
         </div>
       </section>
 
+      <PaginationShowcase />
       <ButtonShowcase />
       <CardShowcase />
       <TabShowcase />

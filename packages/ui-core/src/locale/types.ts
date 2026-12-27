@@ -204,7 +204,8 @@ export interface KunMessages {
   /** KunNull — the "nothing here" empty state. */
   null: { description: string }
   numberInput: { decrement: string; increment: string }
-  /** `page` takes `{page}`. The two `hint` halves wrap the arrow-key icons. */
+  /** `page` takes `{page}`, `jumpOpen` takes `{page}` and `{total}`. The two
+   *  `hint` halves wrap the arrow-key icons. */
   pagination: {
     nav: string
     prev: string
@@ -214,6 +215,9 @@ export interface KunMessages {
     hintAfter: string
     jumpLabel: string
     jump: string
+    jumpOpen: string
+    first: string
+    last: string
   }
   /** `digit` takes `{label}` and `{index}`, the 1-based position. */
   pinInput: { label: string; digit: string }

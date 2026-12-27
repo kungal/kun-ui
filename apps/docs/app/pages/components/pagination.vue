@@ -9,6 +9,8 @@ import Crawlable from '~/examples/pagination/Crawlable.vue'
 import CrawlableSrc from '~/examples/pagination/Crawlable.vue?raw'
 import InPlace from '~/examples/pagination/InPlace.vue'
 import InPlaceSrc from '~/examples/pagination/InPlace.vue?raw'
+import Narrow from '~/examples/pagination/Narrow.vue'
+import NarrowSrc from '~/examples/pagination/Narrow.vue?raw'
 import meta from '~/generated/component-meta.json'
 </script>
 
@@ -22,6 +24,15 @@ import meta from '~/generated/component-meta.json'
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">少量页码</h2>
     <Demo title="Few.vue" :source="FewSrc"><Few /></Demo>
+
+    <h2 class="mt-8 mb-1 text-xl font-semibold">窄容器与手机</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      容器窄于 30rem 时自动换成一行紧凑布局，不需要传任何属性：两端是上一页 / 下一页，中间是当前页码。
+      点页码打开跳页面板，手机上从底部弹出，桌面的窄侧栏里是浮层。只有 5 页以内时仍直接显示全部页码。
+      布局看的是<strong>容器</strong>宽度而不是视口，所以外层要有确定的宽度，不要用
+      <code class="text-primary">w-fit</code> 之类由内容撑开的容器。
+    </p>
+    <Demo title="Narrow.vue" :source="NarrowSrc"><Narrow /></Demo>
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">加载中</h2>
     <Demo title="Loading.vue" :source="LoadingSrc"><Loading /></Demo>

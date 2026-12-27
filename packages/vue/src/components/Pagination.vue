@@ -8,10 +8,14 @@ import {
   watch,
 } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
-import { cn, kunFocusRingClasses } from '@kungal/ui-core'
+import { cn, kunFocusRingClasses, kunRoundedClasses } from '@kungal/ui-core'
+import { useResolvedRounded } from '../composables/useResolvedRounded'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
 import KunButton from './Button.vue'
+import KunDrawer from './Drawer.vue'
 import KunIcon from './Icon.vue'
+import KunPaginationJump from './PaginationJump.vue'
+import KunPopover from './Popover.vue'
 import { useKunLocale } from '../locale/useKunLocale'
 import { hasModifierKey } from '../utils/hasModifierKey'
 import type { KunPaginationProps } from './types'
@@ -92,6 +96,36 @@ const handleJumpToPage = () => {
   }
 }
 
+// ── Compact layout (narrow container) ────────────────────────────────────────
+// Up to this many pages, a narrow container still shows every number.
+const FEW_PAGES = 5
+const pageCount = computed(() => Math.max(1, props.totalPage))
+const canJump = computed(() => !props.isLoading && pageCount.value > 1)
+
+const rounded = useResolvedRounded(() => undefined)
+const isDrawerOpen = ref(false)
+const popoverRef = ref<InstanceType<typeof KunPopover> | null>(null)
+const jumpPanelRef = ref<HTMLElement | null>(null)
+
+// The popover toggles on any click that reaches its trigger wrapper, and an
+// inactive KunButton is `pointer-events-none`, so clicks on it land here.
+const handleJumpTrigger = (e: MouseEvent) => {
+  if (!canJump.value) {
+    e.stopPropagation()
+    return
+  }
+  if (matchMedia('(max-width: 47.99rem)').matches) {
+    e.stopPropagation()
+    isDrawerOpen.value = true
+  }
+}
+
+const handlePanelJump = (page: number) => {
+  isDrawerOpen.value = false
+  popoverRef.value?.close()
+  handlePageChange(page)
+}
+
 // ── Sliding active-page indicator (mirrors KunTab's measured indicator) ──────
 // A single primary pill is absolutely positioned inside the number-button row
 // and slides to the active page (transform + width transition) instead of each
@@ -111,7 +145,8 @@ const setPageRef = (el: unknown, page: number) => {
 const indicatorStyle = ref<Record<string, string>>({})
 const updateIndicator = () => {
   const el = pageEls.value[props.currentPage]
-  if (!el || !pagesRef.value) {
+  // Zero width: the compact layout is hiding the numbers.
+  if (!el || !pagesRef.value || !el.offsetWidth) {
     indicatorStyle.value = {}
     return
   }
@@ -245,6 +280,7 @@ const navRef = ref<HTMLElement | null>(null)
 //   - already `defaultPrevented`: another handler consumed it. An open
 //     KunLightbox paged its image and the list behind it on one keystroke.
 //   - in a field, or on a widget that owns the arrow keys itself.
+//   - in this pagination's own jump popover.
 //   - inside a modal this pagination is not part of, or with this pagination
 //     `inert` behind one: the page behind a modal is out of reach.
 const isForeignKeystroke = (e: KeyboardEvent) => {
@@ -252,7 +288,7 @@ const isForeignKeystroke = (e: KeyboardEvent) => {
   if (navRef.value?.closest('[inert]')) return true
   const t = e.target
   if (!(t instanceof HTMLElement)) return false
-  if (t.isContentEditable) return true
+  if (t.isContentEditable || jumpPanelRef.value?.contains(t)) return true
   const tag = t.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
   const role = t.getAttribute('role')
@@ -276,126 +312,280 @@ onKeyStroke('ArrowRight', (e) => {
   <nav
     ref="navRef"
     :aria-label="t('pagination.nav')"
-    class="flex w-full flex-wrap items-center justify-between gap-4"
+    class="kun-pagination w-full"
+    :data-few="totalPage <= FEW_PAGES || undefined"
   >
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-2">
-        <!-- `aria-current` is cleared on prev / next: RouterLink sets it on any
-             link whose path is the current route's, ignoring the query, so with
-             `?page=N` hrefs both were announced as the current page. -->
-        <KunButton
-          :is-icon-only="true"
-          variant="light"
-          size="sm"
-          :aria-label="t('pagination.prev')"
-          :href="pageHref && currentPage > 1 ? pageHref(currentPage - 1) : undefined"
-          :disabled="isLoading || currentPage <= 1"
-          focusable-when-disabled
-          :class="{ 'cursor-not-allowed opacity-50': isLoading || currentPage <= 1 }"
-          :aria-current="undefined"
-          @click="handlePageClick($event, currentPage - 1)"
+    <div class="kun-pagination__row flex flex-wrap items-center justify-between gap-4">
+      <div class="kun-pagination__main flex items-center gap-2">
+        <div
+          class="kun-pagination__strip flex items-center gap-2"
+          :class="kunRoundedClasses[rounded]"
         >
-          <KunIcon name="lucide:chevron-left" />
-        </KunButton>
+          <!-- `aria-current` is cleared on prev / next: RouterLink sets it on any
+               link whose path is the current route's, ignoring the query, so with
+               `?page=N` hrefs both were announced as the current page. -->
+          <KunButton
+            :is-icon-only="true"
+            variant="light"
+            size="sm"
+            :aria-label="t('pagination.prev')"
+            :href="pageHref && currentPage > 1 ? pageHref(currentPage - 1) : undefined"
+            :disabled="isLoading || currentPage <= 1"
+            focusable-when-disabled
+            :class="[
+              'kun-pagination__step',
+              { 'cursor-not-allowed opacity-50': isLoading || currentPage <= 1 },
+            ]"
+            :aria-current="undefined"
+            @click="handlePageClick($event, currentPage - 1)"
+          >
+            <KunIcon name="lucide:chevron-left" />
+          </KunButton>
 
-        <div ref="pagesRef" class="relative flex items-center gap-1">
-          <!-- The active-page pill (measured; absent until mounted). Outer slides
-               (translate + width); inner replays a scale "pop" on each change. -->
-          <div
-            v-if="showIndicator"
-            aria-hidden="true"
-            class="kun-page-indicator absolute top-0 left-0"
-            :style="indicatorStyle"
-          >
-            <div :key="popKey" class="kun-page-pop bg-primary rounded-kun-md h-full w-full" />
+          <div ref="pagesRef" class="kun-pagination__pages relative flex items-center gap-1">
+            <!-- The active-page pill (measured; absent until mounted). Outer slides
+                 (translate + width); inner replays a scale "pop" on each change. -->
+            <div
+              v-if="showIndicator"
+              aria-hidden="true"
+              class="kun-page-indicator absolute top-0 left-0"
+              :style="indicatorStyle"
+            >
+              <div :key="popKey" class="kun-page-pop bg-primary rounded-kun-md h-full w-full" />
+            </div>
+            <!-- The number row FLIP-scrolls (`-move`) when the window shifts.
+                 `relative` so a leaving number's `position: absolute` is contained
+                 HERE (staying where it was) instead of jumping to the outer origin
+                 and flashing over page 1. -->
+            <TransitionGroup
+              tag="div"
+              name="kun-page-num"
+              class="kun-pagination__numbers relative flex items-center gap-1"
+              @before-leave="onNumBeforeLeave"
+            >
+              <template v-for="it in displayedPages">
+                <KunButton
+                  v-if="it.page !== null"
+                  :key="it.key"
+                  :ref="(el: unknown) => setPageRef(el, it.page as number)"
+                  :variant="currentPage === it.page && !showIndicator ? 'solid' : 'light'"
+                  size="sm"
+                  :disabled="isLoading"
+                  focusable-when-disabled
+                  :href="pageHref ? pageHref(it.page) : undefined"
+                  :aria-label="t('pagination.page', { page: it.page })"
+                  :aria-current="currentPage === it.page ? 'page' : undefined"
+                  :class-name="pageButtonClass(it.page)"
+                  @click="handlePageClick($event, it.page)"
+                >
+                  {{ it.page }}
+                </KunButton>
+                <span v-else :key="it.key" class="px-2">...</span>
+              </template>
+            </TransitionGroup>
           </div>
-          <!-- The number row FLIP-scrolls (`-move`) when the window shifts.
-               `relative` so a leaving number's `position: absolute` is contained
-               HERE (staying where it was) instead of jumping to the outer origin
-               and flashing over page 1. -->
-          <TransitionGroup
-            tag="div"
-            name="kun-page-num"
-            class="relative flex items-center gap-1"
-            @before-leave="onNumBeforeLeave"
+
+          <!-- Stands in for the numbers when the container is narrow. They stay in
+               the HTML, so `pageHref` links are still crawlable. -->
+          <div class="kun-pagination__compact">
+            <KunPopover
+              ref="popoverRef"
+              position="top"
+              full-width
+              :aria-label="t('pagination.jumpLabel')"
+              inner-class="border-kun w-72 border p-4"
+            >
+              <template #trigger>
+                <div @click="handleJumpTrigger">
+                  <KunButton
+                    variant="light"
+                    color="default"
+                    size="sm"
+                    full-width
+                    :disabled="!canJump"
+                    focusable-when-disabled
+                    :aria-label="
+                      t('pagination.jumpOpen', { page: currentPage, total: pageCount })
+                    "
+                    class-name="kun-pagination__trigger tabular-nums"
+                  >
+                    <span class="font-semibold underline decoration-1 underline-offset-[6px]">{{ currentPage }}</span>
+                    <span class="text-foreground-muted font-normal">/ {{ pageCount }}</span>
+                  </KunButton>
+                </div>
+              </template>
+              <div ref="jumpPanelRef">
+                <KunPaginationJump
+                  :current-page="currentPage"
+                  :total-page="pageCount"
+                  @jump="handlePanelJump"
+                />
+              </div>
+            </KunPopover>
+          </div>
+
+          <KunButton
+            :is-icon-only="true"
+            variant="light"
+            size="sm"
+            :aria-label="t('pagination.next')"
+            :href="pageHref && currentPage < totalPage ? pageHref(currentPage + 1) : undefined"
+            :disabled="isLoading || currentPage >= totalPage"
+            focusable-when-disabled
+            :class="[
+              'kun-pagination__step',
+              { 'cursor-not-allowed opacity-50': isLoading || currentPage >= totalPage },
+            ]"
+            :aria-current="undefined"
+            @click="handlePageClick($event, currentPage + 1)"
           >
-            <template v-for="it in displayedPages">
-              <KunButton
-                v-if="it.page !== null"
-                :key="it.key"
-                :ref="(el: unknown) => setPageRef(el, it.page as number)"
-                :variant="currentPage === it.page && !showIndicator ? 'solid' : 'light'"
-                size="sm"
-                :disabled="isLoading"
-                focusable-when-disabled
-                :href="pageHref ? pageHref(it.page) : undefined"
-                :aria-label="t('pagination.page', { page: it.page })"
-                :aria-current="currentPage === it.page ? 'page' : undefined"
-                :class-name="pageButtonClass(it.page)"
-                @click="handlePageClick($event, it.page)"
-              >
-                {{ it.page }}
-              </KunButton>
-              <span v-else :key="it.key" class="px-2">...</span>
-            </template>
-          </TransitionGroup>
+            <KunIcon name="lucide:chevron-right" />
+          </KunButton>
         </div>
 
-        <KunButton
-          :is-icon-only="true"
-          variant="light"
-          size="sm"
-          :aria-label="t('pagination.next')"
-          :href="pageHref && currentPage < totalPage ? pageHref(currentPage + 1) : undefined"
-          :disabled="isLoading || currentPage >= totalPage"
-          focusable-when-disabled
-          :class="{ 'cursor-not-allowed opacity-50': isLoading || currentPage >= totalPage }"
-          :aria-current="undefined"
-          @click="handlePageClick($event, currentPage + 1)"
-        >
-          <KunIcon name="lucide:chevron-right" />
+        <div class="kun-pagination__hint text-foreground-muted items-center gap-2 text-sm whitespace-nowrap">
+          {{ t('pagination.hintBefore') }} <KunIcon name="lucide:arrow-left" />
+          <KunIcon name="lucide:arrow-right" /> {{ t('pagination.hintAfter') }}
+        </div>
+      </div>
+
+      <div class="kun-pagination__jumper flex items-center gap-2">
+        <label :for="kunUniqueId" class="text-sm whitespace-nowrap">{{ t('pagination.jumpLabel') }}</label>
+        <!-- `readonly`, not `disabled`: Enter here starts the load that sets
+             `isLoading`, and a natively disabled field drops focus to <body> in
+             Firefox. -->
+        <input
+          :id="kunUniqueId"
+          v-model="jumpToPage"
+          type="number"
+          enterkeyhint="go"
+          :readonly="isLoading"
+          :aria-disabled="isLoading || undefined"
+          min="1"
+          :max="totalPage"
+          :class="
+            cn(
+              cn(
+                'bg-content1 shadow-kun-sm border-kun w-24 rounded-kun-md border px-2 py-1 text-sm transition-[color,box-shadow]',
+                kunFocusRingClasses.default
+              ),
+              isLoading && 'cursor-not-allowed opacity-50'
+            )
+          "
+          @keyup.enter="handleJumpToPage"
+        />
+        <KunButton size="sm" :disabled="isLoading" focusable-when-disabled @click="handleJumpToPage">
+          {{ t('pagination.jump') }}
         </KunButton>
       </div>
-
-      <div class="text-foreground-muted hidden items-center gap-2 text-sm sm:flex">
-        {{ t('pagination.hintBefore') }} <KunIcon name="lucide:arrow-left" />
-        <KunIcon name="lucide:arrow-right" /> {{ t('pagination.hintAfter') }}
-      </div>
     </div>
 
-    <div class="flex items-center gap-2">
-      <label :for="kunUniqueId" class="text-sm">{{ t('pagination.jumpLabel') }}</label>
-      <!-- `readonly`, not `disabled`: Enter here starts the load that sets
-           `isLoading`, and a natively disabled field drops focus to <body> in
-           Firefox. -->
-      <input
-        :id="kunUniqueId"
-        v-model="jumpToPage"
-        type="number"
-        enterkeyhint="go"
-        :readonly="isLoading"
-        :aria-disabled="isLoading || undefined"
-        min="1"
-        :max="totalPage"
-        :class="
-          cn(
-            cn(
-              'bg-content1 shadow-kun-sm border-kun w-24 rounded-kun-md border px-2 py-1 text-sm transition-[color,box-shadow]',
-              kunFocusRingClasses.default
-            ),
-            isLoading && 'cursor-not-allowed opacity-50'
-          )
-        "
-        @keyup.enter="handleJumpToPage"
+    <KunDrawer
+      v-model="isDrawerOpen"
+      placement="bottom"
+      size="sm"
+      :title="t('pagination.jumpLabel')"
+      inner-class-name="h-auto"
+    >
+      <KunPaginationJump
+        touch
+        :current-page="currentPage"
+        :total-page="pageCount"
+        style="padding-bottom: env(safe-area-inset-bottom)"
+        @jump="handlePanelJump"
       />
-      <KunButton size="sm" :disabled="isLoading" focusable-when-disabled @click="handleJumpToPage">
-        {{ t('pagination.jump') }}
-      </KunButton>
-    </div>
+    </KunDrawer>
   </nav>
 </template>
 
 <style scoped>
+/* The layout follows the container, not the viewport: a paginated sidebar is as
+   narrow as a phone. Measured: the number strip is 425px wide with 4-digit
+   pages and 479px with 5, the jump field 240px, the arrow-key hint 220px. */
+.kun-pagination {
+  container: kun-pagination / inline-size;
+}
+.kun-pagination__compact,
+.kun-pagination__hint {
+  display: none;
+}
+@container kun-pagination (width >= 58rem) {
+  .kun-pagination__hint {
+    display: flex;
+  }
+}
+@container kun-pagination (width < 44rem) {
+  .kun-pagination__row {
+    justify-content: center;
+  }
+}
+@container kun-pagination (width < 30rem) {
+  .kun-pagination__main,
+  .kun-pagination__strip {
+    width: 100%;
+  }
+  .kun-pagination__strip {
+    gap: 0.25rem;
+    justify-content: space-between;
+  }
+  .kun-pagination__jumper {
+    display: none;
+  }
+  .kun-pagination__step,
+  .kun-pagination__trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .kun-pagination__step {
+    font-size: 1.25rem;
+  }
+  .kun-pagination:not([data-few]) .kun-pagination__pages {
+    display: none;
+  }
+  .kun-pagination:not([data-few]) .kun-pagination__compact {
+    display: block;
+    flex: 1 1 0%;
+  }
+  /* One bordered bar in neutral colours: tinted arrows beside a neutral page
+     indicator looked like two unrelated controls. */
+  .kun-pagination:not([data-few]) .kun-pagination__strip {
+    gap: 0;
+    border: 1px solid var(--color-kun-border);
+    background-color: var(--color-content1);
+  }
+  .kun-pagination:not([data-few]) .kun-pagination__step {
+    flex: 0 1 3.5rem;
+    color: var(--color-foreground);
+  }
+  /* Only the bar's own four corners are round. Squared here rather than clipped
+     with `overflow: hidden` on the bar, which would cut off the focus rings. */
+  .kun-pagination:not([data-few]) .kun-pagination__step:first-child {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .kun-pagination:not([data-few]) .kun-pagination__step:last-child {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  .kun-pagination:not([data-few]) .kun-pagination__trigger {
+    border-radius: 0;
+    padding-inline: 0.5rem;
+  }
+  .kun-pagination__pages,
+  .kun-pagination__numbers {
+    flex: 1 1 0%;
+    justify-content: center;
+    min-width: 0;
+  }
+  .kun-pagination__numbers > * {
+    flex: 1 1 0%;
+    min-width: 0;
+    max-width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+}
+
 /* Slide the pill on the compositor (transform) + width. Matched to the row's
    FLIP + the two-phase timing (PHASE_MS in the script) so the pill and the
    scrolling numbers move in lockstep. */
@@ -460,6 +650,14 @@ onKeyStroke('ArrowRight', (e) => {
   }
   .kun-page-num-move {
     transition: none;
+  }
+}
+
+@media (hover: hover) {
+  @container kun-pagination (width < 30rem) {
+    .kun-pagination:not([data-few]) .kun-pagination__step:hover {
+      background-color: color-mix(in oklab, var(--color-default) 20%, transparent);
+    }
   }
 }
 </style>
