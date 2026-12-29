@@ -9,10 +9,10 @@
 ```vue
 <template>
   <div class="flex w-full max-w-md flex-col gap-3">
-    <KunProgress :value="25" />
-    <KunProgress :value="50" />
-    <KunProgress :value="75" />
-    <KunProgress :value="100" />
+    <KunProgress :value="25" aria-label="上传进度" />
+    <KunProgress :value="50" aria-label="上传进度" />
+    <KunProgress :value="75" aria-label="上传进度" />
+    <KunProgress :value="100" aria-label="上传进度" />
   </div>
 </template>
 ```
@@ -22,13 +22,13 @@
 ```vue
 <template>
   <div class="flex w-full max-w-md flex-col gap-3">
-    <KunProgress :value="60" color="default" />
-    <KunProgress :value="60" color="primary" />
-    <KunProgress :value="60" color="secondary" />
-    <KunProgress :value="60" color="success" />
-    <KunProgress :value="60" color="warning" />
-    <KunProgress :value="60" color="danger" />
-    <KunProgress :value="60" color="info" />
+    <KunProgress :value="60" color="default" aria-label="上传进度" />
+    <KunProgress :value="60" color="primary" aria-label="上传进度" />
+    <KunProgress :value="60" color="secondary" aria-label="上传进度" />
+    <KunProgress :value="60" color="success" aria-label="上传进度" />
+    <KunProgress :value="60" color="warning" aria-label="上传进度" />
+    <KunProgress :value="60" color="danger" aria-label="上传进度" />
+    <KunProgress :value="60" color="info" aria-label="上传进度" />
   </div>
 </template>
 ```
@@ -39,9 +39,9 @@
 <template>
   <div class="flex w-full max-w-md flex-col gap-3">
     <!-- solid（默认）、striped 条纹、gradient 渐变 -->
-    <KunProgress :value="65" variant="solid" color="primary" />
-    <KunProgress :value="65" variant="striped" color="success" />
-    <KunProgress :value="65" variant="gradient" color="secondary" />
+    <KunProgress :value="65" variant="solid" color="primary" aria-label="上传进度" />
+    <KunProgress :value="65" variant="striped" color="success" aria-label="上传进度" />
+    <KunProgress :value="65" variant="gradient" color="secondary" aria-label="上传进度" />
   </div>
 </template>
 ```
@@ -82,7 +82,7 @@ const progress = ref(40)
 <template>
   <div class="flex w-full max-w-md flex-col gap-4">
     <!-- show-label 在进度条内（或圆环中心）显示百分比 -->
-    <KunProgress :value="progress" size="lg" show-label color="primary" />
+    <KunProgress :value="progress" size="lg" show-label color="primary" aria-label="上传进度" />
     <KunProgress :value="progress" variant="circle" color="primary" show-label aria-label="进度" />
 
     <div class="flex gap-2">

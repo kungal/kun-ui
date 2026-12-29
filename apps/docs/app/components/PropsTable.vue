@@ -30,7 +30,7 @@ defineProps<{ rows: PropRow[] }>()
           class="border-default-100 align-top [&:not(:last-child)]:border-b"
         >
           <td class="px-4 py-2 font-mono whitespace-nowrap">
-            <span class="text-primary">{{ r.name }}</span>
+            <span class="text-primary-text">{{ r.name }}</span>
             <span v-if="r.required" class="text-danger" title="required">&nbsp;*</span>
           </td>
           <td class="text-default-600 px-4 py-2 font-mono">{{ r.type }}</td>

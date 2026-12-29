@@ -36,7 +36,7 @@ const described = computed(() => props.rows.some((r) => r.description))
             class="border-default-100 align-top [&:not(:last-child)]:border-b"
           >
             <td class="px-4 py-2 font-mono whitespace-nowrap">
-              <span class="text-primary">{{ r.name }}</span>
+              <span class="text-primary-text">{{ r.name }}</span>
             </td>
             <td class="text-default-600 px-4 py-2 font-mono">{{ r.type || '—' }}</td>
             <td v-if="described" class="text-default-600 px-4 py-2">{{ r.description }}</td>

@@ -17,7 +17,7 @@ import { nav } from '~/nav'
           <NuxtLink
             :to="item.to"
             class="text-default-600 hover:bg-default-100 hover:text-foreground block rounded-md px-2.5 py-1.5 text-sm transition-colors"
-            active-class="!text-primary bg-primary/10 font-medium"
+            active-class="!text-primary-text bg-primary/10 font-medium"
           >
             {{ item.label }}
           </NuxtLink>
