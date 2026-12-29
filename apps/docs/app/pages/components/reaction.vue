@@ -24,6 +24,7 @@ import meta from '~/generated/component-meta.json'
     <h2 class="mt-10 mb-1 text-xl font-semibold">基础用法</h2>
     <p class="text-foreground-muted mb-2 text-sm">
       紧凑胶囊,而非带文字内距的实心按钮——点击切换、图标填充变色 + 弹跳 + 爆裂,计数随之滚动。
+      父组件不接受这次点赞(例如未登录)时,计数还原且不播放爆裂。
     </p>
     <Demo title="Basic.vue" :source="BasicSrc"><Basic /></Demo>
 

@@ -5,6 +5,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
 import {
@@ -386,6 +387,25 @@ const listA11y = computed(() =>
   isNav.value ? {} : { role: 'tablist', 'aria-orientation': props.orientation }
 )
 
+// `aria-controls` names a panel only while it is on the page. A strip that filters a
+// list has none, and with `mount="lazy"` or `"unmount"` most are missing; every tab
+// used to point at an id that did not exist (axe: "Invalid ARIA attribute value").
+const renderedPanels = shallowRef<ReadonlySet<string>>(new Set())
+const findPanels = () => {
+  if (isNav.value) return
+  const found = props.items
+    .map((item) => item.value)
+    .filter((v) => document.getElementById(panelIdFor(v)))
+  if (
+    found.length !== renderedPanels.value.size ||
+    found.some((v) => !renderedPanels.value.has(v))
+  ) {
+    renderedPanels.value = new Set(found)
+  }
+}
+onMounted(() => nextTick(findPanels))
+watch([value, () => props.items, () => props.name], () => nextTick(findPanels))
+
 const tabA11y = (item: KunTabItem) => {
   const off = item.disabled || props.disabled
   if (isNav.value) {
@@ -397,7 +417,7 @@ const tabA11y = (item: KunTabItem) => {
   }
   return {
     role: 'tab',
-    'aria-controls': panelIdFor(item.value),
+    'aria-controls': renderedPanels.value.has(item.value) ? panelIdFor(item.value) : undefined,
     'aria-selected': isSelected(item),
     'aria-disabled': off,
     tabindex: isSelected(item) && !off ? 0 : -1,

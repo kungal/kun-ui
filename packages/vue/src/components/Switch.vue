@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { cn, type KunUISize } from '@kungal/ui-core'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
 import { useKunFieldAttrs } from '../utils/fieldAttrs'
+import { restoreChecked } from '../utils/restoreChecked'
 import type { KunSwitchProps } from './types'
 
 defineOptions({ name: 'KunSwitch', inheritAttrs: false })
@@ -26,6 +27,12 @@ const field = useKunFieldAttrs({
   messageId: () => (props.error || props.description ? messageId : undefined),
   invalid: () => !!props.error,
 })
+
+const onChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  modelValue.value = input.checked
+  restoreChecked(input, () => ({ checked: modelValue.value }))
+}
 
 // Clean-step scale: thumb = track height − 4 (2px inset all round); the on-state
 // translate = trackWidth − thumb − 4, so every value lands on a real Tailwind
@@ -81,7 +88,7 @@ const size = computed(() => switchSizes[props.size])
         :disabled="disabled"
         :aria-label="label ? undefined : ariaLabel || undefined"
         v-bind="field.controlAttrs()"
-        @change="(event) => (modelValue = (event.target as HTMLInputElement).checked)"
+        @change="onChange"
       />
 
       <!-- The ring sits here, on the input's sibling: `peer-*` matches siblings

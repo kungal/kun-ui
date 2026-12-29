@@ -213,7 +213,7 @@ const groups = [
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `ariaLabel` | `string` | — | Accessible name for the dialog (role="dialog" needs a name). |
+| `ariaLabel` | `string` | — | Accessible name of the panel (`role="dialog"` needs one). Without it the panel is named after its trigger. |
 | `autoPosition` | `boolean` | `true` | Avoid viewport collisions: flip to the opposite side, shift along the edge, and cap height/width to the available space so tall content scrolls instead of overflowing. Default `true`. Set `false` to honour `position` verbatim. |
 | `closeDelay` | `number` | `120` | `trigger="hover"`: ms grace after leaving (crosses the gap). Default 120. |
 | `fullWidth` | `boolean` | `false` | Make the trigger anchor span its container instead of shrinking to its content. Both wrapper divs switch from `inline-block` to `block w-full`, so a full-width trigger (e.g. a `fullWidth` KunButton or a split button) can actually fill the width. Default `false` (inline, content-width). |

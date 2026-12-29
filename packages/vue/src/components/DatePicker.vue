@@ -681,6 +681,7 @@ const isInPreviewRange = (date: Date) => {
                 :key="day.key"
                 class="p-0.5"
                 role="gridcell"
+                :aria-selected="day.isSelected"
               >
                 <button
                   :id="cellId(day.key)"
@@ -710,7 +711,7 @@ const isInPreviewRange = (date: Date) => {
                     )
                   "
                   :aria-label="formatLocalized(day.date, 'PPPP')"
-                  :aria-selected="day.isSelected"
+                  :aria-current="day.isToday ? 'date' : undefined"
                   :tabindex="day.key === activeKey ? 0 : -1"
                   @click="handleCellSelect(day.date)"
                   @mouseenter="hoveredDate = day.date"
@@ -740,6 +741,7 @@ const isInPreviewRange = (date: Date) => {
                 :key="cell.key"
                 class="p-0.5"
                 role="gridcell"
+                :aria-selected="cell.isSelected"
               >
                 <button
                   :id="cellId(cell.key)"
@@ -752,7 +754,6 @@ const isInPreviewRange = (date: Date) => {
                       year: cell.date.getFullYear(),
                     })
                   "
-                  :aria-selected="cell.isSelected"
                   :tabindex="cell.key === activeKey ? 0 : -1"
                   @click="handleCellSelect(cell.date)"
                   @mouseenter="hoveredDate = cell.date"
@@ -782,6 +783,7 @@ const isInPreviewRange = (date: Date) => {
                 :key="cell.key"
                 class="p-0.5"
                 role="gridcell"
+                :aria-selected="cell.isSelected"
               >
                 <button
                   :id="cellId(cell.key)"
@@ -789,7 +791,6 @@ const isInPreviewRange = (date: Date) => {
                   :disabled="cell.isDisabled"
                   :class="periodCellClass(cell)"
                   :aria-label="cell.key"
-                  :aria-selected="cell.isSelected"
                   :tabindex="cell.key === activeKey ? 0 : -1"
                   @click="handleCellSelect(cell.date)"
                   @mouseenter="hoveredDate = cell.date"

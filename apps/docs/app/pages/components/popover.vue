@@ -51,6 +51,14 @@ import meta from '~/generated/component-meta.json'
     </p>
     <Demo title="RailFlyout.vue" :source="RailFlyoutSrc"><RailFlyout /></Demo>
 
+    <h2 class="mt-8 mb-1 text-xl font-semibold">无障碍</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      <code>aria-haspopup</code> / <code>aria-expanded</code> / <code>aria-controls</code> 写在触发插槽里
+      第一个可聚焦的元素上,隔着 <code>KunTooltip</code> 也能找到。插槽里没有可聚焦元素(纯文字、图片)时,
+      外层自动成为可用 Tab、回车和空格操作的按钮。没写 <code>aria-label</code> 的面板以触发元素命名;
+      关闭后焦点回到打开前的位置。
+    </p>
+
     <h2 class="mt-10 mb-1 text-xl font-semibold">属性</h2>
     <PropsTable :rows="meta.KunPopover.props" />
 

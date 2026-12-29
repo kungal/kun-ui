@@ -404,7 +404,8 @@ export interface KunPopoverProps {
    */
   autoPosition?: boolean
   rounded?: KunUIRounded
-  /** Accessible name for the dialog (role="dialog" needs a name). */
+  /** Accessible name of the panel (`role="dialog"` needs one). Without it the
+   *  panel is named after its trigger. */
   ariaLabel?: string
   /** Render a caret pointing at the trigger. */
   showArrow?: boolean

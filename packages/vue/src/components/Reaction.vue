@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { cn, kunTextClasses, type KunUIColor } from '@kungal/ui-core'
 import KunIcon from './Icon.vue'
 import { useKunLocale } from '../locale/useKunLocale'
@@ -53,6 +53,21 @@ const pop = () => {
   requestAnimationFrame(() => (popping.value = true))
 }
 
+const burst = () => {
+  if (!animate.value) return
+  bursting.value = false
+  requestAnimationFrame(() => (bursting.value = true))
+}
+
+// The burst celebrates the like, not the click: a parent that refuses it (a visitor
+// who is not signed in) got the fireworks and a count one too high. A parent that
+// answers later still gets the burst, when `active` turns on.
+let pendingLike = false
+watch(active, (on) => {
+  if (on && pendingLike) burst()
+  pendingLike = false
+})
+
 const handleClick = () => {
   if (props.disabled) return
   if (!props.toggle) {
@@ -62,16 +77,17 @@ const handleClick = () => {
     return
   }
   const next = !active.value
+  const before = count.value
+  pendingLike = next
   active.value = next
-  if (typeof count.value === 'number') {
-    count.value = Math.max(0, count.value + (next ? 1 : -1))
+  if (typeof before === 'number') {
+    count.value = Math.max(0, before + (next ? 1 : -1))
   }
   emit('change', next)
   pop()
-  if (next && animate.value) {
-    bursting.value = false
-    requestAnimationFrame(() => (bursting.value = true))
-  }
+  nextTick(() => {
+    if (active.value !== next) count.value = before
+  })
 }
 
 // "On" = the filled/coloured active skin, driven by `active` in BOTH modes. In

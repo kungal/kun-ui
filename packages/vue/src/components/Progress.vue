@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   cn,
   kunSolidBgClasses,
@@ -8,6 +8,7 @@ import {
   type KunUIColor,
 } from '@kungal/ui-core'
 import { useResolvedRounded } from '../composables/useResolvedRounded'
+import { warnUnnamed } from '../utils/warnUnnamed'
 import type { KunProgressProps } from './types'
 
 defineOptions({ name: 'KunProgress' })
@@ -93,6 +94,9 @@ const barClasses = computed(() => {
   }
 })
 
+const barRef = ref<HTMLElement | null>(null)
+onMounted(() => warnUnnamed('KunProgress', barRef.value))
+
 const circleRadius = 45
 const circleCircumference = 2 * Math.PI * circleRadius
 const circleOffset = computed(
@@ -105,6 +109,7 @@ const circleOffset = computed(
     <div
       v-if="variant === 'circle'"
       class="relative inline-flex items-center justify-center"
+      ref="barRef"
       role="progressbar"
       :aria-label="ariaLabel || undefined"
       :aria-valuenow="indeterminate ? undefined : percentage"
@@ -147,6 +152,7 @@ const circleOffset = computed(
     <div
       v-else
       class="bg-default-300 relative w-full overflow-hidden"
+      ref="barRef"
       role="progressbar"
       :aria-label="ariaLabel || undefined"
       :aria-valuenow="indeterminate ? undefined : percentage"

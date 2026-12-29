@@ -10,6 +10,7 @@ import {
 import { computed, ref, watchEffect } from 'vue'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
 import { useKunFieldAttrs } from '../utils/fieldAttrs'
+import { restoreChecked } from '../utils/restoreChecked'
 import KunIcon from './Icon.vue'
 import type { KunCheckBoxProps } from './types'
 
@@ -64,9 +65,14 @@ watchEffect(() => {
 })
 
 const updateValue = (event: Event) => {
-  const checked = (event.target as HTMLInputElement).checked
+  const input = event.target as HTMLInputElement
+  const checked = input.checked
   modelValue.value = checked
   emit('change', checked)
+  restoreChecked(input, () => ({
+    checked: modelValue.value,
+    indeterminate: props.indeterminate,
+  }))
 }
 
 // The filled box uses the semantic accent (`bg-{c}`) — mode-correct by token, no

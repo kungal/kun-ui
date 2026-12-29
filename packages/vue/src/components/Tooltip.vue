@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { type Placement } from '@floating-ui/vue'
 import { cn, kunRoundedClasses } from '@kungal/ui-core'
 import { useResolvedRounded } from '../composables/useResolvedRounded'
 import { useKunFloating } from '../composables/useKunFloating'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
+import { findTriggerControl, toggleIdRef } from '../utils/triggerControl'
 import KunKbd from './Kbd.vue'
 import type { KunTooltipProps } from './types'
 
@@ -32,6 +33,17 @@ const triggerRef = ref<HTMLElement | null>(null)
 const tooltipRef = ref<HTMLElement | null>(null)
 const isVisible = ref(false)
 const tooltipId = useKunUniqueId('kun-tooltip')
+
+const describedControl = shallowRef<HTMLElement | null>(null)
+watch(isVisible, (visible) => {
+  if (describedControl.value) {
+    toggleIdRef(describedControl.value, 'aria-describedby', tooltipId.value, false)
+  }
+  describedControl.value = visible ? findTriggerControl(triggerRef.value) : null
+  if (describedControl.value) {
+    toggleIdRef(describedControl.value, 'aria-describedby', tooltipId.value, true)
+  }
+})
 
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
@@ -81,7 +93,7 @@ const hide = () => {
   <div
     ref="triggerRef"
     :class="cn('relative inline-block', className)"
-    :aria-describedby="isVisible ? tooltipId : undefined"
+    :aria-describedby="isVisible && !describedControl ? tooltipId : undefined"
     @mouseenter="show"
     @mouseleave="hide"
     @focusin="show"

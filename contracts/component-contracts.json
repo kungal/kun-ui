@@ -4385,7 +4385,7 @@
           "name": "ariaLabel",
           "type": "string",
           "required": false,
-          "description": "Accessible name for the dialog (role=\"dialog\" needs a name)."
+          "description": "Accessible name of the panel (`role=\"dialog\"` needs one). Without it the panel is named after its trigger."
         },
         {
           "name": "autoPosition",

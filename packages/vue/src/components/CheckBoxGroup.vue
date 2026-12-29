@@ -147,7 +147,7 @@ const onKeydown = (event: KeyboardEvent, option: KunCheckBoxGroupOption<T>) => {
     >
       <!-- classic: box + label -->
       <template v-if="variant === 'classic'">
-        <label
+        <div
           v-for="option in options"
           :key="String(option.value)"
           role="checkbox"
@@ -191,7 +191,7 @@ const onKeydown = (event: KeyboardEvent, option: KunCheckBoxGroupOption<T>) => {
               {{ option.description }}
             </span>
           </span>
-        </label>
+        </div>
       </template>
 
       <!-- pill: filter chips (multi-select) -->

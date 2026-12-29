@@ -133,6 +133,9 @@ const circleClass = (i: number) => {
   )
 }
 
+const showsNumber = (i: number) =>
+  !props.items[i]?.icon && !['error', 'done'].includes(stateOf(i))
+
 const indicatorAttrs = (i: number) => {
   if (!isInteractive()) return { 'aria-hidden': 'true' as const }
   const item = props.items[i]
@@ -140,7 +143,10 @@ const indicatorAttrs = (i: number) => {
     type: 'button' as const,
     disabled: !isReachable(i),
     'aria-current': i === props.current ? ('step' as const) : undefined,
-    'aria-labelledby': `${baseId}-${i}-title`,
+    id: `${baseId}-${i}-indicator`,
+    'aria-labelledby': showsNumber(i)
+      ? `${baseId}-${i}-indicator ${baseId}-${i}-title`
+      : `${baseId}-${i}-title`,
     'aria-describedby': item?.description ? `${baseId}-${i}-desc` : undefined,
     onClick: () => select(i),
   }

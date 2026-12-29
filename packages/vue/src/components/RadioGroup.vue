@@ -155,7 +155,7 @@ const onKeydown = (event: KeyboardEvent, index: number) => {
     >
       <!-- classic: dot + label -->
       <template v-if="variant === 'classic'">
-        <label
+        <div
           v-for="(option, index) in options"
           :key="String(option.value)"
           :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
@@ -197,7 +197,7 @@ const onKeydown = (event: KeyboardEvent, index: number) => {
               {{ option.description }}
             </span>
           </span>
-        </label>
+        </div>
       </template>
 
       <!-- pill: choice chips (single-select) -->
