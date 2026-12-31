@@ -26,7 +26,7 @@ The KunChat components move and answer the way Telegram does. Nothing is require
 
 **Reactions**
 
-- `KunChatReactionOption` takes `category`, `still_url` and `keywords`. With categories the picker has tabs, search and a recent section (`recentReactions`), and keeps only the rows near its viewport in the DOM, so the full emoji set of some 640 opens at once. With `still_url`, an animated image is fetched only for the reaction under the pointer or just picked.
+- `KunChatReactionOption` takes `category`, `still_url` and `keywords`. With categories the picker has tabs, search and a recent section (`recentReactions`), and keeps only the rows near its viewport in the DOM, so the full emoji set of some 640 opens at once. With `still_url`, what is in view shows its still at once and loops when scrolling rests; under `prefers-reduced-motion` or data saving it plays only under the pointer.
 - `quickReactions` accepts a list of keys, and the list has it too.
 - A reaction key that no option has is drawn as text, so a key that is itself an emoji shows as that emoji.
 - Chips pop in and out, their counts roll, and your own reaction plays once, enlarged. A reaction with `reactors` shows up to three avatars in place of its number. Right-clicking or long-pressing a chip emits `reaction-click`.

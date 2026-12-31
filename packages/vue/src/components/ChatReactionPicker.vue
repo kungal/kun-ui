@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import {
   cn,
@@ -20,8 +20,9 @@ import type { KunChatReactionPickerProps } from './types'
 // images where the vocabulary has them, native emoji otherwise.
 //
 // With categories the vocabulary is the full emoji set, some 640 animated
-// images of 60–80 KB: only the rows near the viewport are in the DOM, as
-// stills, and one cell at a time plays.
+// images of about 100 KB: only the rows near the viewport are in the DOM. What
+// is in view loops, once scrolling rests, so that flinging through the grid
+// fetches the 3 KB stills of what flies past and nothing more.
 defineOptions({ name: 'KunChatReactionPicker' })
 
 const props = withDefaults(defineProps<KunChatReactionPickerProps>(), {
@@ -89,6 +90,34 @@ const currentSection = computed(() => {
   layout.value.sections.forEach((s, i) => s.top <= at && (found = i))
   return found
 })
+
+const REST = 120
+const looping = ref<ReadonlySet<string>>(new Set())
+const still = () =>
+  prefersReducedMotion() ||
+  !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+let restTimer: ReturnType<typeof setTimeout> | undefined
+const cellsWithin = (margin: number) =>
+  rows.value.flatMap((r) =>
+    r.type === 'cells' &&
+    r.top + r.height > scrollTop.value - margin &&
+    r.top < scrollTop.value + viewHeight.value + margin
+      ? r.cells.map((c) => c.id)
+      : []
+  )
+const loopWhatRests = () => {
+  clearTimeout(restTimer)
+  restTimer = setTimeout(() => {
+    if (still()) return
+    const near = new Set(cellsWithin(OVERSCAN))
+    looping.value = new Set([...[...looping.value].filter((id) => near.has(id)), ...cellsWithin(0)])
+  }, REST)
+}
+watch([rows, viewHeight], loopWhatRests)
+onMounted(loopWhatRests)
+onBeforeUnmount(() => clearTimeout(restTimer))
+const plays = (id: string) =>
+  playing.value === id || (sectioned.value ? looping.value.has(id) : looping.value.size > 0)
 
 let frame = 0
 const onScroll = () => {
@@ -317,7 +346,7 @@ defineExpose({ focus })
             >
               <KunChatReactionGlyph
                 :option="cell.option"
-                :playing="playing === cell.id"
+                :playing="plays(cell.id)"
                 image-class="size-8"
                 emoji-class="leading-none"
               />
@@ -348,7 +377,7 @@ defineExpose({ focus })
     >
       <KunChatReactionGlyph
         :option="cell.option"
-        :playing="playing === cell.id"
+        :playing="plays(cell.id)"
         image-class="size-8"
         emoji-class="leading-none"
       />

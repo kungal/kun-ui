@@ -142,8 +142,8 @@ export interface KunChatReactionOption {
   label: string
   /** Animated image to draw instead of the emoji. */
   image_url?: string | null
-  /** A still, much lighter image, shown until the animated one is wanted:
-   *  under the pointer, on focus, or once the reaction is picked. */
+  /** A still, much lighter image, shown until the animated one has loaded, and
+   *  while the picker scrolls. */
   still_url?: string | null
   /** Section of the reaction picker. Options without one share the last. */
   category?: string
