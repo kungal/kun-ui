@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, useSlots, type CSSProperties } from 'vue'
+import { computed, getCurrentInstance, ref, useSlots, type CSSProperties } from 'vue'
 import { cn, kunSolidClasses } from '@kungal/ui-core'
 import KunAvatar from './Avatar.vue'
 import KunIcon from './Icon.vue'
+import KunChatCounter from './ChatCounter.vue'
+import KunChatStatusIcon from './ChatStatusIcon.vue'
 import KunChatText from './ChatText.vue'
 import KunChatTyping from './ChatTyping.vue'
 import { useKunUIConfig } from '../config/useKunUIConfig'
 import { useKunLocale } from '../locale/useKunLocale'
 import { useKunChatTyping } from '../composables/useKunChatTyping'
+import { useKunLongPress } from '../composables/useKunLongPress'
 import {
   formatKunChatListTime,
   kunChatMediaIcon,
@@ -55,6 +58,10 @@ const emit = defineEmits<{
   click: [event: MouseEvent]
   /** A swipe action was tapped. */
   action: [key: string]
+  /** Right click, or a long press on a touch screen: open a menu of your own
+   *  at the event's `clientX` / `clientY`. The browser's menu is suppressed;
+   *  without a listener it opens as usual. */
+  contextmenu: [event: MouseEvent]
 }>()
 
 defineSlots<{
@@ -102,13 +109,19 @@ const serviceText = computed(() =>
     : ''
 )
 
-const statusIcon = computed(
-  () =>
-    ({ sending: 'lucide:clock', sent: 'lucide:check', read: 'lucide:check-check', failed: 'lucide:circle-alert' })[
-      props.status ?? 'sent'
-    ]
-)
 const badge = computed(() => (props.unreadCount > 999 ? '999+' : String(props.unreadCount)))
+
+// One slot, so the pin takes the badge's place only once the badge is gone.
+const marker = computed(() =>
+  props.unreadCount > 0 ? 'badge' : props.markedUnread ? 'dot' : props.pinned ? 'pin' : ''
+)
+const markerTone = computed(() =>
+  props.selected
+    ? 'bg-primary-foreground text-primary'
+    : props.muted
+      ? 'bg-default text-default-foreground'
+      : 'bg-primary text-primary-foreground'
+)
 
 const rowBinding = computed(() => {
   if (!props.href) return { type: 'button' }
@@ -137,13 +150,25 @@ let press: { id: number; x: number; y: number; base: number; mode: 'pending' | '
   null
 let swallowClick = false
 
+const instance = getCurrentInstance()
+const hasMenu = () => !!instance?.vnode.props?.onContextmenu
+const longPress = useKunLongPress({
+  enabled: hasMenu,
+  onMenu: (event) => {
+    press = null
+    emit('contextmenu', event)
+  },
+})
+
 const onPointerDown = (event: PointerEvent) => {
+  longPress.pointerdown(event)
   // A swipe ends without a click, so a flag it left must not eat this press.
   swallowClick = false
   if (event.pointerType === 'mouse' || (!leadingW.value && !trailingW.value)) return
   press = { id: event.pointerId, x: event.clientX, y: event.clientY, base: offset.value, mode: 'pending' }
 }
 const onPointerMove = (event: PointerEvent) => {
+  longPress.pointermove(event)
   if (!press || event.pointerId !== press.id) return
   const dx = event.clientX - press.x
   const dy = event.clientY - press.y
@@ -156,6 +181,8 @@ const onPointerMove = (event: PointerEvent) => {
   offset.value = Math.min(leadingW.value, Math.max(-trailingW.value, press.base + dx))
 }
 const onPointerUp = (event: PointerEvent) => {
+  if (event.type === 'pointerup') longPress.pointerup(event)
+  else longPress.pointercancel()
   if (!press || event.pointerId !== press.id) return
   const swiped = press.mode === 'swipe'
   press = null
@@ -199,10 +226,12 @@ const onAction = (action: KunChatSwipeAction) => {
   <div
     class="kun-chat-conversation-item group/conversation relative overflow-hidden rounded-kun-md"
     :style="rootStyle"
+    :data-menu="hasMenu() || undefined"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
+    @contextmenu="longPress.contextmenu"
   >
     <div
       v-if="leadingW"
@@ -260,6 +289,7 @@ const onAction = (action: KunChatSwipeAction) => {
       @click.capture="onRowClick"
     >
       <template v-if="compact">
+        <KunIcon v-if="kind === 'group'" name="lucide:users" class="-mr-0.5 text-sm opacity-70" />
         <span class="min-w-0 flex-1 truncate">{{ name }}</span>
         <span v-if="busy" role="img" :aria-label="t('chat.replying')" class="text-default-400 inline-flex shrink-0">
           <KunIcon name="svg-spinners:90-ring-with-bg" class="text-base" />
@@ -269,6 +299,8 @@ const onAction = (action: KunChatSwipeAction) => {
         <KunAvatar :user="avatarUser" size="xl" :is-navigation="false" class="shrink-0" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex items-center gap-1.5">
+            <KunIcon v-if="kind === 'group'" name="lucide:users" class="-mr-0.5 text-[0.9375rem] opacity-80" />
+            <span v-if="kind === 'group'" class="sr-only">{{ t('chat.group') }}</span>
             <span class="truncate font-semibold">{{ name }}</span>
             <span
               v-if="busy"
@@ -292,11 +324,10 @@ const onAction = (action: KunChatSwipeAction) => {
                 )
               "
             >
-              <KunIcon
+              <KunChatStatusIcon
                 v-if="status"
-                :name="statusIcon"
+                :status="status"
                 :class="cn('text-sm', status === 'failed' ? 'text-danger-text' : !selected && 'text-primary-text')"
-                :aria-label="t(`chatStatus.${status}`)"
               />
               {{ time }}
             </span>
@@ -333,40 +364,53 @@ const onAction = (action: KunChatSwipeAction) => {
                 </template>
               </template>
             </span>
-            <span
-              v-if="mentionCount > 0"
-              :class="
-                cn(
-                  'flex size-5 shrink-0 items-center justify-center rounded-full',
-                  selected ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
-                )
-              "
-              :aria-label="t('chat.mentioned')"
-            >
-              <KunIcon name="lucide:at-sign" class="text-xs" />
-            </span>
-            <span
-              v-if="unreadCount > 0 || markedUnread"
-              :class="
-                cn(
-                  'flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums',
-                  selected
-                    ? 'bg-primary-foreground text-primary'
-                    : muted
-                      ? 'bg-default text-default-foreground'
-                      : 'bg-primary text-primary-foreground'
-                )
-              "
-              :aria-label="unreadCount > 0 ? t('chat.unreadCount', { count: unreadCount }) : undefined"
-            >
-              {{ unreadCount > 0 ? badge : '' }}
-            </span>
-            <KunIcon
-              v-else-if="pinned"
-              name="lucide:pin"
-              :class="cn('shrink-0 rotate-45 text-sm', selected ? 'opacity-80' : 'text-default-400')"
-              :aria-label="t('chat.pinned')"
-            />
+            <Transition name="kun-chat-marker">
+              <span
+                v-if="mentionCount > 0"
+                :class="
+                  cn(
+                    'flex size-5 shrink-0 items-center justify-center rounded-full',
+                    selected ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
+                  )
+                "
+                role="img"
+                :aria-label="t('chat.mentioned')"
+              >
+                <KunIcon name="lucide:at-sign" class="text-xs" />
+              </span>
+            </Transition>
+            <Transition name="kun-chat-marker" mode="out-in">
+              <span
+                v-if="marker === 'badge'"
+                key="badge"
+                :class="
+                  cn(
+                    'flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums',
+                    markerTone
+                  )
+                "
+                role="img"
+                :aria-label="t('chat.unreadCount', { count: unreadCount })"
+              >
+                <KunChatCounter :value="badge" />
+              </span>
+              <span
+                v-else-if="marker === 'dot'"
+                key="dot"
+                :class="cn('mr-1 size-2.5 shrink-0 rounded-full', markerTone)"
+                role="img"
+                :aria-label="t('chat.markedUnread')"
+              />
+              <span
+                v-else-if="marker === 'pin'"
+                key="pin"
+                :class="cn('inline-flex shrink-0', selected ? 'opacity-80' : 'text-default-400')"
+                role="img"
+                :aria-label="t('chat.pinned')"
+              >
+                <KunIcon name="lucide:pin" class="rotate-45 text-sm" />
+              </span>
+            </Transition>
           </span>
         </span>
       </template>
@@ -388,3 +432,34 @@ const onAction = (action: KunChatSwipeAction) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (pointer: coarse) {
+  .kun-chat-conversation-item[data-menu] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+/* telegram-tt's ChatBadge: scaled from nothing in 150 ms. */
+.kun-chat-marker-enter-active,
+.kun-chat-marker-leave-active {
+  transition:
+    transform 150ms ease-out,
+    opacity 150ms ease-out;
+}
+.kun-chat-marker-enter-active {
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.kun-chat-marker-enter-from,
+.kun-chat-marker-leave-to {
+  transform: scale(0);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kun-chat-marker-enter-active,
+  .kun-chat-marker-leave-active {
+    transition: none;
+  }
+}
+</style>

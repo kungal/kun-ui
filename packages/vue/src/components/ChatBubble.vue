@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   cn,
+  kunChatUserColor,
   layoutKunChatAlbum,
   sliceKunChatEntities,
+  type KunChatForwardFrom,
   type KunChatMessage,
   type KunChatPhoto,
-  type KunChatReaction,
   type KunChatSticker,
 } from '@kungal/ui-core'
 import KunIcon from './Icon.vue'
 import KunImage from './Image.vue'
 import KunLightbox from './Lightbox.vue'
+import KunChatReactionChips from './ChatReactionChips.vue'
+import KunChatStatusIcon from './ChatStatusIcon.vue'
 import KunChatText from './ChatText.vue'
 import { useKunUIConfig } from '../config/useKunUIConfig'
 import { useKunLocale } from '../locale/useKunLocale'
@@ -25,7 +28,7 @@ import {
   kunChatUserMap,
   resolveKunChatUser,
 } from '../utils/chat'
-import type { KunChatBubbleProps } from './types'
+import type { KunChatBubbleProps, KunChatReactionClickDetail, KunChatSenderTag } from './types'
 
 // One message: text, photo, album or sticker, with its reply preview, context card,
 // reactions and meta. A service message renders as a centred pill instead.
@@ -38,6 +41,7 @@ const props = withDefaults(defineProps<KunChatBubbleProps>(), {
   users: () => [],
   currentUserId: undefined,
   showSender: false,
+  senderTag: null,
   position: 'single',
   status: undefined,
   reactionOptions: () => [],
@@ -54,6 +58,12 @@ const emit = defineEmits<{
   /** A reaction chip was clicked: the key to set, or null to remove the
    *  viewer's own. One reaction per person, so setting replaces. */
   react: [reaction: string | null]
+  /** A reaction chip was right-clicked or long-pressed: show who reacted.
+   *  Without a listener the browser's own menu, or the list's, opens. */
+  'reaction-click': [detail: KunChatReactionClickDetail]
+  /** "Forwarded from …" was clicked: open the original message, or the
+   *  profile. */
+  'forward-click': [from: KunChatForwardFrom, event: MouseEvent]
   /** The failed-status button was clicked. */
   retry: []
   /** A photo was clicked (index into the album). Fires with `lightbox` on
@@ -150,8 +160,8 @@ const album = computed(() => {
 // Width is correctness here (a caption must wrap to the photo, not widen the
 // bubble), so it is inline.
 const bubbleStyle = computed(() => {
-  if (single.value) return { width: `${single.value.width}px`, maxWidth: '100%' }
-  if (album.value) return { width: `${ALBUM_W}px`, maxWidth: '100%' }
+  if (single.value) return { width: `${single.value.width}px`, maxWidth: 'var(--kun-chat-bubble-max, 100%)' }
+  if (album.value) return { width: `${ALBUM_W}px`, maxWidth: 'var(--kun-chat-bubble-max, 100%)' }
   return undefined
 })
 
@@ -204,34 +214,82 @@ const context = computed(() => {
   return { ...c, href, host }
 })
 
-const reactionOption = (key: string) => props.reactionOptions.find((o) => o.key === key)
-const reactionLabel = (r: KunChatReaction) => reactionOption(r.reaction)?.label ?? r.reaction
-const onReact = (r: KunChatReaction) => {
-  if (!props.disabled) emit('react', r.reacted ? null : r.reaction)
+const instance = getCurrentInstance()
+// Functions, read at render: neither is reactive, and `arrived` as a ref would
+// render every bubble of a page twice.
+const inspectable = () => !!instance?.vnode.props?.onReactionClick
+let mounted = false
+onMounted(() => (mounted = true))
+const arrived = () => mounted
+
+// The chips' row stays until the last chip has shrunk away.
+const hasChips = ref(props.message.reactions.length > 0)
+let chipsTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => props.message.reactions.length,
+  (count) => {
+    clearTimeout(chipsTimer)
+    if (count) hasChips.value = true
+    else chipsTimer = setTimeout(() => (hasChips.value = false), 150)
+  }
+)
+onBeforeUnmount(() => clearTimeout(chipsTimer))
+
+const NAME_COLORS = {
+  primary: 'text-primary-text',
+  secondary: 'text-secondary-text',
+  success: 'text-success-text',
+  warning: 'text-warning-text',
+  danger: 'text-danger-text',
+  info: 'text-info-text',
+} as const
+const nameClass = computed(() =>
+  sender.value.deleted ? 'text-foreground-muted' : NAME_COLORS[kunChatUserColor(props.message.sender_id)]
+)
+
+const TAG_CLASS: Record<KunChatSenderTag['kind'], string> = {
+  owner: 'text-warning-text',
+  admin: 'text-success-text',
+  member: 'text-foreground-muted',
 }
+const tag = computed(() => {
+  const kind = props.message.sender_role ?? props.senderTag?.kind ?? 'member'
+  const label =
+    props.message.sender_tag ||
+    props.senderTag?.label ||
+    (kind === 'owner' ? t('chat.roleOwner') : kind === 'admin' ? t('chat.roleAdmin') : '')
+  return label ? { label, class: TAG_CLASS[kind] } : null
+})
+
+const forward = computed(() => {
+  const from = props.message.forward_from
+  if (!from) return null
+  const user = from.user_id ? users.value.get(from.user_id) : undefined
+  const name = from.name || (user && !user.deleted ? user.name : '')
+  return {
+    from,
+    text: name
+      ? t('chat.forwardedFrom', { name })
+      : from.user_id
+        ? t('chat.forwardedFrom', { name: t('chat.deletedUser') })
+        : t('chat.forwarded'),
+    opens: !!from.user_id || (!!from.conversation_id && from.seq != null),
+  }
+})
 
 const time = computed(() => formatKunChatTime(props.message.created_at, locale.code, props.timeZone))
 const fullTime = computed(() =>
   formatKunChatFullTime(props.message.created_at, locale.code, props.timeZone)
 )
-const statusIcon = computed(() => {
-  switch (props.status) {
-    case 'sending':
-      return 'lucide:clock'
-    case 'sent':
-      return 'lucide:check'
-    case 'read':
-      return 'lucide:check-check'
-    default:
-      return null
-  }
-})
+const tick = computed(() => (props.status && props.status !== 'failed' ? props.status : null))
 
+const named = computed(() => props.showSender && !props.own)
+const headed = computed(() => named.value || !!forward.value || !!reply.value)
 // A photo with nothing around it is its own bubble: no surface, no tail.
 const bare = computed(
   () =>
     !!sticker.value ||
-    (mediaOnly.value && !reply.value && !context.value && !(props.showSender && !props.own))
+    (mediaOnly.value && !headed.value && !context.value)
 )
 const tail = computed(
   () => !bare.value && (props.position === 'last' || props.position === 'single')
@@ -308,25 +366,50 @@ const mediaMetaClass =
     </span>
 
     <div
-      v-if="!sticker || (showSender && !own) || reply"
+      v-if="!sticker || headed"
       :class="sticker ? stickerCardClass : 'contents'"
     >
     <!-- Sender (group chats, first of a run) -->
     <div
-      v-if="showSender && !own"
-      :class="cn('truncate px-3 pt-1.5 text-sm font-semibold text-primary-text', mediaOnly && 'pb-1')"
+      v-if="named"
+      :class="cn('flex min-w-0 items-baseline gap-3 px-3 pt-1.5 text-sm font-semibold', mediaOnly && 'pb-1')"
     >
-      <span v-if="sender.deleted">{{ sender.name }}</span>
+      <span v-if="sender.deleted" :class="cn('truncate', nameClass)">{{ sender.name }}</span>
       <component
         :is="config.linkComponent"
         v-else
         v-bind="linkBinding(profileHref(sender.id))"
-        class="text-primary-text hover:underline"
+        :class="cn('truncate hover:underline', nameClass)"
         @click.capture="(e: MouseEvent) => emit('user-click', sender.id, e)"
       >
         {{ sender.name }}
       </component>
+      <span
+        v-if="tag"
+        :class="cn('ml-auto max-w-[45%] shrink-0 truncate text-xs font-normal', tag.class)"
+      >{{ tag.label }}</span>
     </div>
+
+    <!-- Forwarded from -->
+    <component
+      :is="forward.opens ? 'button' : 'div'"
+      v-if="forward"
+      :type="forward.opens ? 'button' : undefined"
+      :disabled="forward.opens ? disabled : undefined"
+      :class="
+        cn(
+          'flex max-w-full min-w-0 items-center gap-1 px-3 pt-1.5 text-left text-sm font-medium text-primary-text [:where(&)_*]:text-inherit',
+          named && 'pt-0.5',
+          mediaOnly && 'pb-1',
+          forward.opens && 'hover:underline'
+        )
+      "
+      :title="forward.from.sent_at ? formatKunChatFullTime(forward.from.sent_at, locale.code, timeZone) : undefined"
+      @click="(e: MouseEvent) => forward?.opens && emit('forward-click', forward.from, e)"
+    >
+      <KunIcon name="lucide:forward" class="text-xs" />
+      <span class="truncate">{{ forward.text }}</span>
+    </component>
 
     <!-- Reply preview -->
     <button
@@ -387,8 +470,11 @@ const mediaMetaClass =
         draggable="false"
       />
       <span :class="mediaMetaClass">
+        <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+          <KunIcon name="lucide:timer" />
+        </span>
         <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-        <KunIcon v-if="own && statusIcon" :name="statusIcon" class="text-xs" :aria-label="t(`chatStatus.${status!}`)" />
+        <KunChatStatusIcon v-if="own && tick" :status="tick" class="text-xs" />
       </span>
     </div>
 
@@ -398,8 +484,8 @@ const mediaMetaClass =
       :class="
         cn(
           'relative overflow-hidden',
-          reply || (showSender && !own) ? 'mx-1 mt-1 rounded-kun-md' : cornerClass,
-          hasText && !(reply || (showSender && !own)) && 'rounded-b-none'
+          headed ? 'mx-1 mt-1 rounded-kun-md' : cornerClass,
+          hasText && !headed && 'rounded-b-none'
         )
       "
     >
@@ -420,12 +506,15 @@ const mediaMetaClass =
         />
       </button>
       <span
-        v-if="mediaOnly && !message.reactions.length"
+        v-if="mediaOnly && !hasChips"
         :class="mediaMetaClass"
       >
+        <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+          <KunIcon name="lucide:timer" />
+        </span>
         <span v-if="message.edited_at">{{ t('chat.edited') }}</span>
         <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-        <KunIcon v-if="statusIcon" :name="statusIcon" class="text-xs" />
+        <KunChatStatusIcon v-if="tick" :status="tick" class="text-xs" />
       </span>
     </div>
 
@@ -435,8 +524,8 @@ const mediaMetaClass =
       :class="
         cn(
           'relative overflow-hidden',
-          reply || (showSender && !own) ? 'mx-1 mt-1 rounded-kun-md' : cornerClass,
-          hasText && !(reply || (showSender && !own)) && 'rounded-b-none'
+          headed ? 'mx-1 mt-1 rounded-kun-md' : cornerClass,
+          hasText && !headed && 'rounded-b-none'
         )
       "
       :style="{ aspectRatio: album.ratio }"
@@ -459,11 +548,14 @@ const mediaMetaClass =
         />
       </button>
       <span
-        v-if="mediaOnly && !message.reactions.length"
+        v-if="mediaOnly && !hasChips"
         :class="mediaMetaClass"
       >
+        <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+          <KunIcon name="lucide:timer" />
+        </span>
         <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-        <KunIcon v-if="statusIcon" :name="statusIcon" class="text-xs" />
+        <KunChatStatusIcon v-if="tick" :status="tick" class="text-xs" />
       </span>
     </div>
 
@@ -502,70 +594,52 @@ const mediaMetaClass =
       <!-- An invisible twin of the meta at the end of the text reserves its
            room on the last line; the real one sits in the corner over it. -->
       <span
-        v-if="!message.reactions.length"
+        v-if="!hasChips"
         aria-hidden="true"
         class="invisible ml-2 inline-flex items-center gap-1 text-[11px]"
       >
+        <KunIcon v-if="message.expires_at" name="lucide:timer" />
         <span v-if="message.edited_at">{{ t('chat.edited') }}</span>
         <span>{{ time }}</span>
-        <KunIcon v-if="own && (statusIcon || status === 'failed')" name="lucide:check-check" class="text-sm" />
+        <KunIcon v-if="own && status" name="lucide:check-check" class="text-sm" />
       </span>
     </div>
 
-    <!-- Reactions -->
-    <div
-      v-if="message.reactions.length"
-      :class="cn('flex flex-wrap items-center gap-1', sticker ? 'max-w-[min(100%,18rem)]' : 'px-2 pb-1.5', !hasText && !sticker && 'pt-1.5')"
-      role="group"
-      :aria-label="t('chat.reactions')"
+    <KunChatReactionChips
+      v-if="hasChips"
+      :reactions="message.reactions"
+      :options="reactionOptions"
+      :users="users"
+      :current-user-id="currentUserId"
+      :tinted="own && !sticker"
+      :disabled="disabled"
+      :arrived="arrived()"
+      :inspectable="inspectable()"
+      :class="cn(sticker ? 'max-w-[min(100%,18rem)]' : 'px-2 pb-1.5', !hasText && !sticker && 'pt-1.5')"
+      @react="(r) => emit('react', r)"
+      @inspect="(detail) => emit('reaction-click', detail)"
     >
-      <button
-        v-for="r in message.reactions"
-        :key="r.reaction"
-        type="button"
-        :disabled="disabled"
-        :aria-pressed="r.reacted"
-        :aria-label="t('chat.reactionCount', { label: reactionLabel(r), count: r.count })"
-        :class="
-          cn(
-            'inline-flex h-7 items-center gap-1 rounded-full px-2 text-sm tabular-nums transition-colors',
-            r.reacted
-              ? 'bg-primary text-primary-foreground'
-              : own && !sticker
-                ? 'bg-primary-200 text-primary-700 hover:bg-primary-300'
-                : 'bg-primary/10 text-primary-700 hover:bg-primary/20'
-          )
-        "
-        @click="onReact(r)"
-      >
-        <img
-          v-if="reactionOption(r.reaction)?.image_url"
-          :src="reactionOption(r.reaction)!.image_url!"
-          alt=""
-          class="size-5 object-contain"
-          loading="lazy"
-          decoding="async"
-        />
-        <span v-else class="text-base leading-none">
-          {{ reactionOption(r.reaction)?.emoji ?? r.reaction }}
+      <span v-if="!sticker" key="meta" :class="cn('ml-auto inline-flex items-center gap-1 pl-1 text-[11px] [:where(&)_*]:text-inherit', metaClass)">
+        <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+          <KunIcon name="lucide:timer" />
         </span>
-        <span>{{ r.count }}</span>
-      </button>
-      <span v-if="!sticker" :class="cn('ml-auto inline-flex items-center gap-1 pl-1 text-[11px] [:where(&)_*]:text-inherit', metaClass)">
         <span v-if="message.edited_at">{{ t('chat.edited') }}</span>
         <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-        <KunIcon v-if="own && statusIcon" :name="statusIcon" class="text-sm" />
+        <KunChatStatusIcon v-if="own && tick" :status="tick" class="text-sm" />
       </span>
-    </div>
+    </KunChatReactionChips>
 
     <!-- Meta in the corner, over the reserved room -->
     <span
-      v-if="hasText && !message.reactions.length"
+      v-if="hasText && !hasChips"
       :class="cn('absolute right-2.5 bottom-1.5 inline-flex items-center gap-1 text-[11px] [:where(&)_*]:text-inherit', metaClass)"
     >
+      <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+        <KunIcon name="lucide:timer" />
+      </span>
       <span v-if="message.edited_at">{{ t('chat.edited') }}</span>
       <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-      <KunIcon v-if="own && statusIcon" :name="statusIcon" class="text-sm" :aria-label="t(`chatStatus.${status!}`)" />
+      <KunChatStatusIcon v-if="own && tick" :status="tick" class="text-sm" />
     </span>
 
     <button

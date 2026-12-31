@@ -38,6 +38,7 @@ export const KUN_COMPONENT_NAMES = [
   'KunChatPinnedBar',
   'KunChatReactionPicker',
   'KunChatRequestBar',
+  'KunChatSelectionBar',
   'KunChatText',
   'KunChatTyping',
   'KunCheckBox',

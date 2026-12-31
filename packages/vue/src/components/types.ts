@@ -12,6 +12,8 @@ import type {
   KunChatTypingEvent,
   KunChatUser,
   KunChatFormattedText,
+  KunChatMemberRole,
+  KunChatReaction,
 } from '@kungal/ui-core'
 
 // These JSDoc blocks are extracted verbatim into the docs PropsTable. An `@` at
@@ -2282,8 +2284,12 @@ export interface KunChatBubbleProps {
   users?: KunChatUser[]
   /** The viewer's id, so a service message can say "you". */
   currentUserId?: string
-  /** Show the sender's name on top: group chats, first of a run. */
+  /** Show the sender's name on top: group chats, first of a run. Each sender
+   *  keeps one colour, picked from the semantic ones by their id. */
   showSender?: boolean
+  /** The label at the right end of the sender's name line, e.g. their group
+   *  tag. `sender_role` and `sender_tag` on the message itself win over it. */
+  senderTag?: KunChatSenderTag | null
   /** Where the bubble sits in its sender's run: it rounds the corners on the
    *  sender's side, and `single` / `last` draw the tail. */
   position?: KunChatBubblePosition
@@ -2309,6 +2315,37 @@ export interface KunChatBubbleProps {
    *  selection mode. */
   disabled?: boolean
 }
+
+/** A group member's label beside their name. An `owner` or `admin` with an
+ *  empty `label` shows the role's own name; a `member` with none, nothing. */
+export interface KunChatSenderTag {
+  label: string
+  kind: KunChatMemberRole
+}
+
+/** Who has read a message, for the menu's last row. */
+export interface KunChatSeen {
+  /** How many have read it. */
+  count: number
+  /** Some of them, for up to three avatars. */
+  users: KunChatUser[]
+  /** Still being fetched: the row keeps its height and shows a skeleton. */
+  loading?: boolean
+}
+
+/** Which reaction chip was right-clicked or long-pressed, and where: enough to
+ *  anchor a list of who reacted. */
+export interface KunChatReactionClickDetail {
+  reaction: KunChatReaction
+  /** The chip. */
+  target: HTMLElement
+  /** Viewport point of the pointer. */
+  x: number
+  y: number
+}
+
+/** What a double click on a message does. */
+export type KunChatDoubleClickAction = 'reply' | 'react' | 'none'
 
 export interface KunChatMessageListProps {
   /** Messages in display order, oldest first. Pending ones go last, carrying
@@ -2352,7 +2389,9 @@ export interface KunChatMessageListProps {
   /** Which actions the menu offers for a message — permissions are the
    *  site's call. `quote` shows only while text of the message is selected,
    *  `copy` only for a message with text, and a sticker never offers `edit`,
-   *  `quote` or `copy`. Default `['reply', 'copy']`. */
+   *  `quote` or `copy`. Swiping and double-clicking to reply follow it: a
+   *  message whose actions leave out `reply` does neither.
+   *  Default `['reply', 'copy']`. */
   actions?: (message: KunChatMessage, own: boolean) => KunChatMessageAction[]
   /** Unread count on the scroll-down button. Defaults to the messages of
    *  others below the read position that the list has seen. */
@@ -2361,8 +2400,33 @@ export interface KunChatMessageListProps {
    *  with the count sits over the scroll-down button and emits
    *  `jump-mention`. */
   mentionCount?: number
-  /** Swipe a bubble left to reply, on touch screens. */
+  /** Swipe a message left to reply: with a finger, or with two on a
+   *  trackpad. */
   swipeToReply?: boolean
+  /** What a double click does. `reply` answers on the empty area of a
+   *  message's row, never when the double click selected text. `react` sets
+   *  `quickReaction` from anywhere on the message, on a double tap too. */
+  doubleClickAction?: KunChatDoubleClickAction
+  /** Key of the reaction a double click sets with `doubleClickAction="react"`.
+   *  Defaults to the first of `reactionOptions`. */
+  quickReaction?: string
+  /** The menu's quick row: how many of the first `reactionOptions`, or the
+   *  keys to show. */
+  quickReactions?: number | string[]
+  /** Keys of the viewer's recently used reactions, newest first: the first
+   *  section of the full picker. */
+  recentReactions?: string[]
+  /** Selection mode: a round checkbox slides in beside every message, a click
+   *  anywhere on a row toggles it and a mouse drag takes a range. The menu,
+   *  swiping, links and photos are off meanwhile. */
+  selecting?: boolean
+  /** Labels beside the senders' names in a group, by user id. `sender_role`
+   *  and `sender_tag` on a message win over its sender's entry. */
+  senderTags?: Record<string, KunChatSenderTag>
+  /** Who has read the message whose menu is open, as the menu's last row.
+   *  Fetch it on `menu-open`, with `loading` until it arrives; null or absent
+   *  hides the row. */
+  seen?: KunChatSeen | null
   /** IANA zone for times and day boundaries. Pass it when server-rendering,
    *  or the server's zone and the reader's disagree and hydration
    *  mismatches. */
@@ -2383,6 +2447,16 @@ export type KunChatMessageActionKey =
   | 'delete'
   | 'report'
   | 'retry'
+  | 'replies'
+  | 'copy-link'
+  | 'forward'
+  | 'select'
+
+/** The built-in `replies` action with the number its label gives. */
+export interface KunChatRepliesAction {
+  key: 'replies'
+  count: number
+}
 
 /** An action of the site's own. */
 export interface KunChatMessageMenuItem {
@@ -2393,7 +2467,10 @@ export interface KunChatMessageMenuItem {
   disabled?: boolean
 }
 
-export type KunChatMessageAction = KunChatMessageActionKey | KunChatMessageMenuItem
+export type KunChatMessageAction =
+  | KunChatMessageActionKey
+  | KunChatRepliesAction
+  | KunChatMessageMenuItem
 
 export interface KunChatMessageMenuProps {
   /** Whether the menu is open. It asks to close — Escape, a click outside,
@@ -2401,19 +2478,35 @@ export interface KunChatMessageMenuProps {
   visible: boolean
   /** Viewport point to open at — the cursor, or the long-press point. */
   position?: { x: number; y: number } | null
+  /** The message's element, for a long press: it is lifted over the dimmed
+   *  page with the reactions above it and the actions below, and `position`
+   *  is not used. */
+  anchor?: HTMLElement | null
   /** The actions, in order: built-in keys, or items of your own. */
   actions?: KunChatMessageAction[]
-  /** The quick-reaction row on top; empty hides it. */
+  /** The reactions, floating above the actions; empty hides them. */
   reactions?: KunChatReactionOption[]
   /** The viewer's current reaction on the message, highlighted. */
   currentReaction?: string | null
-  /** How many reactions the row shows before the expand button. */
-  quickReactions?: number
+  /** The reactions before the expand button: how many of the first ones, or
+   *  their keys. */
+  quickReactions?: number | string[]
+  /** Keys of recently used reactions, newest first: the first section of the
+   *  full picker. */
+  recentReactions?: string[]
+  /** Who has read the message, as the last row; null or absent hides it. */
+  seen?: KunChatSeen | null
 }
 
 export interface KunChatReactionPickerProps {
-  /** The reaction vocabulary, as `GET /v2/chat/reactions` serves it. */
+  /** The reaction vocabulary, as `GET /v2/chat/reactions` serves it. Once an
+   *  option has a `category`, the picker gains tabs, a search field and a
+   *  scroller of its own, 22rem tall unless you pass a `style` height, and
+   *  mounts only the rows near its viewport. */
   options: KunChatReactionOption[]
+  /** Keys of recently used reactions, newest first, as the first section.
+   *  Only with categories. */
+  recentReactions?: string[]
   /** Columns of the grid. */
   columns?: number
   /** Accessible name of the grid.
@@ -2489,8 +2582,8 @@ export interface KunChatConversationItemProps {
   user?: KunChatUser | null
   /** Avatar URL, e.g. a group photo. Defaults to `user`'s. */
   avatar?: string | null
-  /** A group prefixes the preview with its sender and names who is typing;
-   *  a direct chat does neither. */
+  /** A group has an icon before its title, prefixes the preview with its
+   *  sender and names who is typing; a direct chat does none of these. */
   kind?: KunChatKind
   /** The newest message, previewed on the second line. */
   lastMessage?: KunChatMessage | null
@@ -2510,7 +2603,7 @@ export interface KunChatConversationItemProps {
   time?: string | number | Date | null
   /** Unread messages; the badge caps at 999+. */
   unreadCount?: number
-  /** "Mark as unread" was used: a badge with no number. */
+  /** "Mark as unread" was used: a dot where the badge would be. */
   markedUnread?: boolean
   /** Unread mentions: an @ badge. */
   mentionCount?: number
@@ -2589,6 +2682,21 @@ export interface KunChatHeaderProps {
    *  the header shows one pane (its own width below 48rem), or, outside a
    *  KunChatLayout, below the `md` window width. */
   back?: boolean | 'mobile'
+}
+
+/** A built-in action of the selection bar. Each has its own label and icon. */
+export type KunChatSelectionActionKey = 'copy' | 'forward' | 'delete' | 'report'
+
+export interface KunChatSelectionBarProps {
+  /** Whether the bar is up. While it is, what it covers is inert. */
+  visible?: boolean
+  /** How many messages are selected. At 0 the actions are disabled. */
+  count?: number
+  /** The buttons, in order: built-in keys, or items of your own. */
+  actions?: (KunChatSelectionActionKey | KunChatMessageMenuItem)[]
+  /** The edge the bar slides in from: `bottom` over the composer, `top` over
+   *  the header. */
+  placement?: 'bottom' | 'top'
 }
 
 export interface KunChatLayoutProps {

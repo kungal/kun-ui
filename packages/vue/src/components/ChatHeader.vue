@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, getCurrentInstance } from 'vue'
 import { cn } from '@kungal/ui-core'
 import KunAvatar from './Avatar.vue'
 import KunIcon from './Icon.vue'
@@ -48,6 +48,9 @@ const avatarUser = computed(() => ({
   name: resolved.value?.deleted ? '' : name.value,
   avatar: props.avatar ?? resolved.value?.avatar ?? '',
 }))
+const instance = getCurrentInstance()
+const opens = () => !!instance?.vnode.props?.onTitleClick
+
 const { active: typingActive } = useKunChatTyping(() => ({
   events: props.typing,
   users: props.users,
@@ -73,7 +76,12 @@ const { active: typingActive } = useKunChatTyping(() => ({
     </button>
     <button
       type="button"
-      class="flex min-w-0 flex-1 items-center gap-3 rounded-kun-md px-1 py-1 text-left"
+      :class="
+        cn(
+          'flex min-w-0 flex-1 items-center gap-3 rounded-kun-md px-1 py-1 text-left',
+          opens() ? 'kun-chat-header__title hover:bg-default/10 active:bg-default/20' : 'cursor-default'
+        )
+      "
       @click="(e: MouseEvent) => emit('title-click', e)"
     >
       <KunAvatar :user="avatarUser" size="lg" :is-navigation="false" class="shrink-0" />
@@ -92,6 +100,21 @@ const { active: typingActive } = useKunChatTyping(() => ({
 </template>
 
 <style scoped>
+.kun-chat-header__title {
+  transition: background-color 150ms;
+}
+.kun-chat-header__title > * {
+  transition: transform 150ms ease-out;
+}
+.kun-chat-header__title:active > * {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kun-chat-header__title > * {
+    transition: none;
+  }
+}
+
 /* `mobile` follows the KunChatLayout it sits in (its own width, 48rem), and
    the window outside one. The container rules come second so they win where
    both match: a narrow chat in a wide window keeps its back button. */

@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
+import { useEventListener } from '@vueuse/core'
 import {
   cn,
   groupKunChatMessages,
   kunChatMessageKey,
   sliceKunChatEntities,
+  type KunChatForwardFrom,
   type KunChatListRow,
   type KunChatMessage,
   type KunChatPhoto,
@@ -15,10 +26,16 @@ import KunAvatar from './Avatar.vue'
 import KunIcon from './Icon.vue'
 import KunLightbox from './Lightbox.vue'
 import KunChatBubble from './ChatBubble.vue'
+import KunChatCounter from './ChatCounter.vue'
 import KunChatMessageMenu from './ChatMessageMenu.vue'
 import { useKunUIConfig } from '../config/useKunUIConfig'
 import { useKunLocale } from '../locale/useKunLocale'
+import { useKunChatRowMotion, type KunChatRowChange } from '../composables/useKunChatRowMotion'
+import { useKunChatSelection } from '../composables/useKunChatSelection'
+import { useKunChatSwipeReply } from '../composables/useKunChatSwipeReply'
+import { useKunLongPress } from '../composables/useKunLongPress'
 import { useKunMessage } from '../composables/useKunMessage'
+import { kunChatActionKey } from '../utils/chatActions'
 import {
   formatKunChatDay,
   kunChatPlainText,
@@ -30,6 +47,7 @@ import type {
   KunChatBubblePosition,
   KunChatMessageAction,
   KunChatMessageListProps,
+  KunChatReactionClickDetail,
 } from './types'
 
 // The conversation's scrollback. The scroller is `flex-direction:
@@ -58,9 +76,20 @@ const props = withDefaults(defineProps<KunChatMessageListProps>(), {
   unreadCount: undefined,
   mentionCount: 0,
   swipeToReply: true,
+  doubleClickAction: 'reply',
+  quickReaction: undefined,
+  quickReactions: 7,
+  recentReactions: () => [],
+  selecting: false,
+  senderTags: undefined,
+  seen: null,
   timeZone: undefined,
   ariaLabel: undefined,
 })
+
+/** The seqs of the selected messages, ascending. Kept as it is when
+ *  `selecting` turns off; clear it yourself. */
+const selected = defineModel<number[]>('selected', { default: () => [] })
 
 const emit = defineEmits<{
   /** Scrolled near the top while `hasOlder`: fetch the page before. */
@@ -79,11 +108,23 @@ const emit = defineEmits<{
   /** The @ button was pressed: find the next unread mention, then call
    *  `scrollToSeq(seq)`, loading around it first if that returns false. */
   'jump-mention': []
-  /** A menu action, or a swipe (`reply`). `detail.quote` is set for `quote`:
-   *  the selected part of the message. `copy` has already been done. */
+  /** A menu action, or a swipe or double click (`reply`). `detail.quote` is
+   *  set for `quote`: the selected part of the message. `copy` has already
+   *  been done. */
   action: [action: string, message: KunChatMessage, detail: { quote?: KunChatReplyQuote }]
   /** Set the viewer's reaction on a message, or remove it (null). */
   react: [message: KunChatMessage, reaction: string | null]
+  /** A reaction chip was right-clicked or long-pressed: show who reacted.
+   *  Without a listener the message's menu opens. */
+  'reaction-click': [message: KunChatMessage, detail: KunChatReactionClickDetail]
+  /** "Forwarded from …" was clicked. */
+  'forward-click': [from: KunChatForwardFrom, event: MouseEvent]
+  /** The menu opened on a message, e.g. to fetch `seen` for it. */
+  'menu-open': [message: KunChatMessage]
+  /** The menu closed. */
+  'menu-close': []
+  /** The menu's "read by" row was chosen. */
+  'seen-click': [message: KunChatMessage]
   /** Resend a failed message. */
   retry: [message: KunChatMessage]
   /** A sender's avatar or name was clicked. */
@@ -151,6 +192,7 @@ const profileHref = (id: string) => config.userLinkTemplate.replace('{id}', enco
 const linkBinding = (href: string) =>
   typeof config.linkComponent === 'string' ? { href } : { to: href }
 
+const root = ref<HTMLElement | null>(null)
 const scroller = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const topSentinel = ref<HTMLElement | null>(null)
@@ -169,6 +211,11 @@ const atBottom = ref(true)
 const rowEls = () =>
   Array.from(content.value?.querySelectorAll<HTMLElement>('[data-kun-row]') ?? [])
 
+const rowEl = (key: string) =>
+  content.value?.querySelector<HTMLElement>(`[data-kun-row="${CSS.escape(key)}"]`) ?? null
+
+const motion = useKunChatRowMotion({ root, scroller, content, rows: rowEls, rowEl })
+
 // The anchor is the lowest row whose top is inside the viewport; keeping its
 // top fixed is what "nothing below me moves me" means in a bottom-origin
 // scroller. Found by bisection, since a long list has thousands of rows.
@@ -183,7 +230,7 @@ const pickAnchor = () => {
   let found = -1
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
-    if (rows[mid]!.getBoundingClientRect().top < viewBottom) {
+    if (motion.topOf(rows[mid]!) < viewBottom) {
       found = mid
       lo = mid + 1
     } else {
@@ -191,7 +238,7 @@ const pickAnchor = () => {
     }
   }
   const row = rows[found]
-  anchor = row ? { el: row, top: row.getBoundingClientRect().top } : null
+  anchor = row ? { el: row, top: motion.topOf(row) } : null
 }
 
 // A correction moves nothing on screen, so the message menu must not take its
@@ -213,7 +260,7 @@ const correct = () => {
       el.scrollTop = 0
     }
   } else if (anchor?.el.isConnected) {
-    const delta = anchor.el.getBoundingClientRect().top - anchor.top
+    const delta = motion.topOf(anchor.el) - anchor.top
     if (Math.abs(delta) >= 0.5) {
       markAdjusting(el)
       el.scrollTop += delta
@@ -245,17 +292,15 @@ const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
 const highlighted = ref<string | null>(null)
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
 
-const rowEl = (key: string) =>
-  content.value?.querySelector<HTMLElement>(`[data-kun-row="${CSS.escape(key)}"]`) ?? null
-
 const offsetToShow = (row: HTMLElement, place: 'center' | 'top', margin: number) => {
   const box = scroller.value!.getBoundingClientRect()
-  const r = row.getBoundingClientRect()
+  const top = motion.topOf(row)
+  const { height } = row.getBoundingClientRect()
   // Centred when it fits, else its top just under the top edge (telegram-tt).
-  if (place === 'center' && r.height <= box.height - 2 * margin) {
-    return r.top - box.top - (box.height - r.height) / 2
+  if (place === 'center' && height <= box.height - 2 * margin) {
+    return top - box.top - (box.height - height) / 2
   }
-  return r.top - box.top - margin
+  return top - box.top - margin
 }
 
 /**
@@ -446,10 +491,30 @@ watch(
 // then whatever arrived at the end is a page of history, not live traffic.
 let newerBefore = props.hasNewer
 
+// What the last render left on screen, to tell a message that came or went
+// while the list was open from a page of history.
+let knownRows: ReadonlySet<string> = new Set()
+const FRESH_LIMIT = 5
+const GONE_LIMIT = 10
+const changeSince = (appended: KunChatMessage[]): KunChatRowChange | null => {
+  const rows = rowsByKey.value
+  const fresh = [...rows.keys()].filter((key) => !knownRows.has(key))
+  const gone = [...knownRows].filter((key) => !rows.has(key)).length
+  if (!fresh.length && !gone) return { type: 'reflow' }
+  if (!fresh.length) return gone <= GONE_LIMIT ? { type: 'remove' } : null
+  const live = new Set(appended.map(kunChatMessageKey))
+  if (gone || fresh.length > FRESH_LIMIT || !fresh.every((key) => live.has(key))) return null
+  const last = rows.get(fresh[fresh.length - 1]!)
+  return { type: 'append', own: last?.type === 'message' && last.own, keys: fresh }
+}
+
 // `deep: 1`: a site may push into its array rather than replace it.
 watch(
   () => props.messages,
-  () => pickAnchor(),
+  () => {
+    pickAnchor()
+    if (positioned) motion.capture((key) => !rowsByKey.value.has(key))
+  },
   { flush: 'pre', deep: 1 }
 )
 watch(
@@ -461,9 +526,14 @@ watch(
     lastKey = newLast ? kunChatMessageKey(newLast) : null
     newerBefore = props.hasNewer
 
+    const sending = appended.some((m) => m.sender_id === props.currentUserId && m.status === 'sending')
+    const last = positioned ? changeSince(appended) : null
+    // Below the view nothing is seen arriving.
+    const change = last?.type === 'append' && !stuck && !sending ? null : last
+    if (change?.type === 'append') motion.settle(change.keys)
     if (!positioned) {
       positionInitially()
-    } else if (appended.some((m) => m.sender_id === props.currentUserId && m.status === 'sending')) {
+    } else if (sending) {
       // Sending takes you to your message, wherever you were. Only a pending
       // send: the viewer's messages also arrive from their other devices.
       scrollToBottom()
@@ -471,6 +541,10 @@ watch(
     } else {
       correct()
     }
+    // A tick later: sending empties the composer, which shrinks and gives the
+    // list its room only then.
+    nextTick(() => motion.run(change))
+    knownRows = new Set(rowsByKey.value.keys())
 
     const incoming = appended.filter((m) => m.sender_id !== props.currentUserId && m.kind === 'message')
     if (incoming.length) {
@@ -497,6 +571,7 @@ let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
   lastKey = props.messages.length ? kunChatMessageKey(props.messages[props.messages.length - 1]!) : null
+  knownRows = new Set(rowsByKey.value.keys())
   positionInitially()
   // Content grows and shrinks on its own too — photos decode, rows render in,
   // reactions land. The observer runs after layout and before paint, so the
@@ -524,13 +599,14 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(scrollFrame)
   cancelAnimationFrame(readFrame)
   clearTimeout(highlightTimer)
-  clearTimeout(pressTimer)
 })
 
 const menu = shallowRef<{
   message: KunChatMessage
   own: boolean
   position: { x: number; y: number }
+  /** The bubble, for a long press: the menu opens around it. */
+  anchor: HTMLElement | null
   actions: KunChatMessageAction[]
   quote: KunChatReplyQuote | null
   selection: string
@@ -542,17 +618,20 @@ const rowFromEvent = (event: Event) => {
   return el && row && row.type === 'message' ? { el, row } : null
 }
 
-const openMenu = (el: HTMLElement, row: MessageRow, x: number, y: number) => {
+const actionsOf = (row: MessageRow): KunChatMessageAction[] =>
+  props.actions?.(row.message, row.own) ?? ['reply', 'copy']
+const canReply = (row: MessageRow) => actionsOf(row).some((a) => kunChatActionKey(a) === 'reply')
+
+const openMenu = (el: HTMLElement, row: MessageRow, x: number, y: number, touch = false) => {
   const message = row.message
-  const allowed = props.actions?.(message, row.own) ?? ['reply', 'copy']
   const range = message.text ? kunChatSelectionRange(el) : null
   const quote = range
     ? { ...sliceKunChatEntities(message.text, message.entities, range[0], range[1]), offset: range[0] }
     : null
   const status = statusOf(row)
   const sticker = message.media?.type === 'sticker'
-  const actions = allowed.filter((a) => {
-    const key = typeof a === 'string' ? a : a.key
+  const actions = actionsOf(row).filter((a) => {
+    const key = kunChatActionKey(a)
     if (sticker && (key === 'edit' || key === 'quote' || key === 'copy')) return false
     if (key === 'copy') return !!message.text
     if (key === 'quote') return !!quote
@@ -563,23 +642,17 @@ const openMenu = (el: HTMLElement, row: MessageRow, x: number, y: number) => {
     message,
     own: row.own,
     position: { x, y },
+    anchor: touch ? el.querySelector<HTMLElement>('.kun-chat-bubble') : null,
     actions,
     quote,
     selection: quote?.text ?? '',
   }
+  emit('menu-open', message)
 }
-
-const onContextMenu = (event: MouseEvent) => {
-  const hit = rowFromEvent(event)
-  if (!hit) return
-  // A link keeps the browser's own menu: open in a new tab, copy the address.
-  if ((event.target as HTMLElement).closest('a[href]') && !window.getSelection()?.toString()) return
-  event.preventDefault()
-  // The context-menu key fires this too, with no pointer position to use.
-  if (event.button !== 0 || (event.clientX === 0 && event.clientY === 0)) {
-    if (event.target === hit.el) return menuAtRow(hit.el, hit.row)
-  }
-  openMenu(hit.el, hit.row, event.clientX, event.clientY)
+const closeMenu = () => {
+  if (!menu.value) return
+  menu.value = null
+  emit('menu-close')
 }
 
 const onMenuSelect = async (action: string) => {
@@ -604,116 +677,183 @@ const currentReaction = computed(
   () => menu.value?.message.reactions.find((r) => r.reacted)?.reaction ?? null
 )
 
-// tweb's numbers: 64 px of travel at most, 48 to trigger, 20 before the axis
-// locks, and nothing from the 30 px along the left edge, which iOS keeps for
-// its back gesture.
-const SWIPE_MAX = 64
-const SWIPE_TRIGGER = 48
-const AXIS_LOCK = 20
-const EDGE_GUARD = 30
-const LONG_PRESS_MS = 450
-
-let press: {
-  id: number
-  x: number
-  y: number
-  el: HTMLElement
-  row: MessageRow
-  mode: 'pending' | 'swipe' | 'scroll'
-  dx: number
-} | null = null
-let pressTimer: ReturnType<typeof setTimeout> | undefined
-let swallowClick = false
-let longPressed: number | null = null
-
-// The menu opens under the finger, and the click the browser synthesizes when
-// that finger lifts — after holds of up to 2.5 s at least (Chrome 153, CDP
-// touch) — landed on the menu's first item and chose it. So the click that
-// follows that finger's lift is swallowed, wherever it lands; where no click
-// follows, the listener lapses a moment later.
-const swallowNextClick = () => {
-  const swallow = (event: MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
+const selectableSeqs = (key: string) => {
+  const row = rowsByKey.value.get(key)
+  return row?.type === 'message' ? row.messages.map((m) => m.seq).filter((seq) => seq > 0) : []
+}
+const {
+  mounted: checksMounted,
+  on: checksOn,
+  isSelected,
+  toggle: toggleRow,
+  startDrag,
+  dragged,
+} = useKunChatSelection({
+  selecting: () => props.selecting,
+  selected,
+  rows: rowEls,
+  seqsOf: selectableSeqs,
+})
+watch(
+  () => props.selecting,
+  (selecting) => {
+    if (selecting) closeMenu()
   }
-  window.addEventListener('click', swallow, { capture: true, once: true })
-  setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 400)
+)
+
+const INTERACTIVE = 'a, button, input, textarea, select, summary, video, [data-kun-chip]'
+const inBubble = (event: Event) => !!(event.target as HTMLElement).closest('.kun-chat-bubble')
+const isInteractive = (event: Event) => !!(event.target as HTMLElement).closest(INTERACTIVE)
+
+const press = useKunLongPress({
+  enabled: (event) => {
+    if (props.selecting || !rowFromEvent(event)) return false
+    // A link keeps the browser's own menu: open in a new tab, copy the address.
+    const onLink = event.type === 'contextmenu' && (event.target as HTMLElement).closest('a[href]')
+    return !onLink || !!window.getSelection()?.toString()
+  },
+  onMenu: (event, target) => {
+    const el = target.closest<HTMLElement>('[data-kun-row]')
+    const row = el ? rowsByKey.value.get(el.dataset.kunRow!) : undefined
+    if (!el || row?.type !== 'message') return
+    touch = null
+    if (event.type !== 'contextmenu') openMenu(el, row, event.clientX, event.clientY, true)
+    // The context-menu key fires this too, with no pointer position to use.
+    else if (event.button !== 2 && !event.ctrlKey && target === el) menuAtRow(el, row)
+    else openMenu(el, row, event.clientX, event.clientY)
+  },
+})
+
+const swipe = useKunChatSwipeReply({
+  canReply: (el) => {
+    const row = rowsByKey.value.get(el.dataset.kunRow!)
+    return row?.type === 'message' && canReply(row)
+  },
+  reply: (el) => {
+    const row = rowsByKey.value.get(el.dataset.kunRow!)
+    if (row?.type === 'message') emit('action', 'reply', row.message, {})
+  },
+})
+
+const doubleReact = (row: MessageRow) => {
+  const key = props.quickReaction ?? props.reactionOptions[0]?.key
+  if (!key || row.message.seq <= 0) return
+  const current = row.message.reactions.find((r) => r.reacted)?.reaction
+  emit('react', row.message, current === key ? null : key)
 }
 
-const swipeTarget = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-kun-swipe]')
-const swipeIcon = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-kun-swipe-icon]')
+const DOUBLE_TAP_MS = 300
+let touch: { id: number; x: number; y: number; el: HTMLElement; row: MessageRow; mode: 'pending' | 'swipe' | 'scroll' } | null =
+  null
+let lastTap: { key: string; at: number } | null = null
+let pointer = 'mouse'
+let swallowClick = false
 
 const onPointerDown = (event: PointerEvent) => {
   // A swipe ends without a click (Chrome 153 fires none after a horizontal
   // drag on a `pan-y` element), so a flag it left must not eat this press.
   swallowClick = false
-  if (event.pointerType === 'mouse') return
+  pointer = event.pointerType
   const hit = rowFromEvent(event)
-  if (!hit) return
-  press = { id: event.pointerId, x: event.clientX, y: event.clientY, ...hit, mode: 'pending', dx: 0 }
-  clearTimeout(pressTimer)
-  pressTimer = setTimeout(() => {
-    if (!press || press.mode !== 'pending') return
-    longPressed = press.id
-    openMenu(press.el, press.row, press.x, press.y)
-    press = null
-  }, LONG_PRESS_MS)
+  if (props.selecting) {
+    if (hit) startDrag(event, hit.row.key)
+    return
+  }
+  press.pointerdown(event)
+  if (event.pointerType === 'mouse' || !hit) return
+  touch = { id: event.pointerId, x: event.clientX, y: event.clientY, ...hit, mode: 'pending' }
 }
 
 const onPointerMove = (event: PointerEvent) => {
-  if (!press || event.pointerId !== press.id) return
-  const dx = event.clientX - press.x
-  const dy = event.clientY - press.y
-  if (press.mode === 'pending') {
-    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearTimeout(pressTimer)
+  press.pointermove(event)
+  if (!touch || event.pointerId !== touch.id) return
+  const dx = event.clientX - touch.x
+  const dy = event.clientY - touch.y
+  if (touch.mode === 'pending') {
+    const axis = swipe.axisOf(dx, dy)
+    if (!axis) return
     const canSwipe =
       props.swipeToReply &&
-      press.x > EDGE_GUARD &&
-      !(event.target as HTMLElement).closest('pre')
-    if (Math.abs(dy) > AXIS_LOCK) press.mode = 'scroll'
-    else if (canSwipe && -dx > AXIS_LOCK && Math.abs(dx) > Math.abs(dy)) press.mode = 'swipe'
+      !swipe.startsAtEdge(touch.x) &&
+      !(event.target as HTMLElement).closest('pre') &&
+      canReply(touch.row)
+    touch.mode = axis === 'swipe' && canSwipe ? 'swipe' : 'scroll'
+    if (touch.mode === 'swipe') swipe.begin(touch.el)
   }
-  if (press.mode !== 'swipe') return
-  press.dx = Math.min(SWIPE_MAX, Math.max(0, -dx))
-  const target = swipeTarget(press.el)
-  const icon = swipeIcon(press.el)
-  if (target) {
-    target.style.transition = 'none'
-    target.style.transform = `translateX(${-press.dx}px)`
-  }
-  if (icon) icon.style.opacity = String(Math.min(1, press.dx / SWIPE_TRIGGER))
+  if (touch.mode === 'swipe') swipe.move(-dx - swipe.lockDistance)
 }
 
 const endPress = (event: PointerEvent) => {
-  clearTimeout(pressTimer)
-  if (longPressed === event.pointerId) {
-    longPressed = null
-    if (event.type === 'pointerup') swallowNextClick()
+  const up = event.type === 'pointerup'
+  if (up) press.pointerup(event)
+  else press.pointercancel()
+  if (!touch || event.pointerId !== touch.id) return
+  const { mode, row } = touch
+  touch = null
+  if (mode === 'swipe') {
+    swallowClick = true
+    swipe.release(up)
     return
   }
-  if (!press || event.pointerId !== press.id) return
-  const { el, row, mode, dx } = press
-  press = null
-  if (mode !== 'swipe') return
-  swallowClick = true
-  const target = swipeTarget(el)
-  const icon = swipeIcon(el)
-  if (target) {
-    target.style.transition = 'transform 250ms var(--ease-kun-out, ease-out)'
-    target.style.transform = ''
+  if (!up || mode !== 'pending' || props.doubleClickAction !== 'react' || isInteractive(event)) return
+  if (lastTap?.key === row.key && event.timeStamp - lastTap.at < DOUBLE_TAP_MS) {
+    lastTap = null
+    doubleReact(row)
+  } else {
+    lastTap = { key: row.key, at: event.timeStamp }
   }
-  if (icon) icon.style.opacity = '0'
-  if (event.type === 'pointerup' && dx >= SWIPE_TRIGGER) {
-    emit('action', 'reply', row.message, {})
+}
+
+useEventListener(
+  () => (props.swipeToReply && !props.selecting ? scroller.value : null),
+  'wheel',
+  (event: WheelEvent) => {
+    const hit = rowFromEvent(event)
+    swipe.onWheel(event, hit?.el ?? null)
+  },
+  { passive: false }
+)
+
+// Beside a bubble, the second press would select the nearest word of it.
+const onMouseDown = (event: MouseEvent) => {
+  if (event.detail < 2 || props.selecting || props.doubleClickAction === 'none' || !rowFromEvent(event)) return
+  if (props.doubleClickAction === 'react' || !inBubble(event)) event.preventDefault()
+}
+// A selected row's drag came out as a native one in Chrome 153, `dragstart` and
+// then `pointercancel`, with nothing draggable under the pointer.
+const onDragStart = (event: DragEvent) => {
+  if (props.selecting) event.preventDefault()
+}
+const onDoubleClick = (event: MouseEvent) => {
+  const hit = rowFromEvent(event)
+  if (!hit || pointer !== 'mouse' || props.selecting || isInteractive(event)) return
+  if (props.doubleClickAction === 'react') {
+    doubleReact(hit.row)
+  } else if (props.doubleClickAction === 'reply' && canReply(hit.row)) {
+    if (inBubble(event) && window.getSelection()?.toString().trim()) return
+    emit('action', 'reply', hit.row.message, {})
   }
 }
 
 const onClickCapture = (event: MouseEvent) => {
+  if (props.selecting) {
+    event.preventDefault()
+    event.stopPropagation()
+    const hit = rowFromEvent(event)
+    if (hit && !dragged()) toggleRow(hit.row.key)
+    return
+  }
   if (!swallowClick) return
   swallowClick = false
   event.preventDefault()
   event.stopPropagation()
 }
+
+const instance = getCurrentInstance()
+const inspectListener = (message: KunChatMessage) =>
+  instance?.vnode.props?.onReactionClick
+    ? (detail: KunChatReactionClickDetail) => emit('reaction-click', message, detail)
+    : undefined
 
 const photos = computed(() =>
   props.messages.filter((m) => m.media?.type === 'photo') as (KunChatMessage & { media: KunChatPhoto })[]
@@ -761,6 +901,11 @@ const onFocusIn = (event: FocusEvent) => {
 const onRowKeydown = (event: KeyboardEvent) => {
   const el = event.target as HTMLElement
   if (!el.matches('[data-kun-row]')) return
+  if (props.selecting && (event.key === ' ' || event.key === 'Enter')) {
+    event.preventDefault()
+    toggleRow(el.dataset.kunRow!)
+    return
+  }
   const rows = rowEls()
   const go = (i: number) => rows[Math.max(0, Math.min(rows.length - 1, i))]?.focus()
   const i = rows.indexOf(el)
@@ -787,19 +932,31 @@ defineExpose({
 </script>
 
 <template>
-  <div class="kun-chat-message-list relative flex min-h-0 flex-col">
+  <div ref="root" class="kun-chat-message-list relative flex min-h-0 flex-col">
     <div
       ref="scroller"
       role="region"
       :aria-label="ariaLabel ?? t('chat.messages')"
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
-      :style="{ display: 'flex', flexDirection: 'column-reverse', overflowAnchor: 'none' }"
+      :style="{
+        display: 'flex',
+        flexDirection: 'column-reverse',
+        overflowAnchor: 'none',
+        overflowY: menu?.anchor ? 'hidden' : undefined,
+      }"
       @scroll.passive="onScroll"
     >
       <div
         ref="content"
         class="flex flex-col py-2"
-        @contextmenu="onContextMenu"
+        :data-group="kind === 'group' || undefined"
+        :data-checks="checksMounted || undefined"
+        :data-selecting="checksOn || undefined"
+        :style="{ userSelect: selecting ? 'none' : undefined }"
+        @contextmenu="press.contextmenu"
+        @mousedown="onMouseDown"
+        @dblclick="onDoubleClick"
+        @dragstart="onDragStart"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="endPress"
@@ -818,7 +975,7 @@ defineExpose({
         </div>
 
         <section v-for="day in sections" :key="day.key" class="relative">
-          <div class="pointer-events-none sticky top-2 z-10 flex justify-center py-1.5">
+          <div data-kun-day class="pointer-events-none sticky top-2 z-10 flex justify-center py-1.5">
             <span class="bg-content1 text-default-600 rounded-full px-3 py-0.5 text-xs font-medium shadow-kun-sm">
               {{ dayLabel(day.date) }}
             </span>
@@ -862,12 +1019,18 @@ defineExpose({
             <div
               v-else
               :data-kun-row="row.key"
-              role="article"
+              :data-kun-own="row.own ? '' : undefined"
+              :data-selected="(checksMounted && isSelected(selectableSeqs(row.key))) || undefined"
+              :role="selecting && selectableSeqs(row.key).length ? 'checkbox' : 'article'"
+              :aria-checked="
+                selecting && selectableSeqs(row.key).length ? isSelected(selectableSeqs(row.key)) : undefined
+              "
               :tabindex="row.key === activeKey ? 0 : -1"
               :class="
                 cn(
                   'kun-chat-row relative px-2 outline-none focus-visible:bg-primary/10 sm:px-3',
                   row.groupEnd ? 'pb-2' : 'pb-0.5',
+                  selecting && 'cursor-pointer',
                   highlighted === row.key && 'kun-chat-row-flash'
                 )
               "
@@ -902,6 +1065,7 @@ defineExpose({
                   :users="props.users"
                   :current-user-id="currentUserId"
                   :show-sender="kind === 'group' && !row.own && row.groupStart"
+                  :sender-tag="senderTags?.[row.message.sender_id]"
                   :position="position(row)"
                   :status="statusOf(row)"
                   :reaction-options="reactionOptions"
@@ -909,6 +1073,8 @@ defineExpose({
                   :resolve-message="resolveMessage"
                   :time-zone="timeZone"
                   :lightbox="false"
+                  :onReactionClick="inspectListener(row.message)"
+                  @forward-click="(from, e) => emit('forward-click', from, e)"
                   @reply-click="onReplyClick"
                   @react="(r) => emit('react', row.message, r)"
                   @retry="emit('retry', row.messages[row.messages.length - 1]!)"
@@ -922,10 +1088,24 @@ defineExpose({
                 v-if="swipeToReply"
                 data-kun-swipe-icon
                 aria-hidden="true"
-                class="bg-default/30 pointer-events-none absolute top-1/2 right-3 flex size-8 -translate-y-1/2 items-center justify-center rounded-full"
-                :style="{ opacity: 0 }"
+                class="bg-default/30 text-default-600 data-armed:bg-primary data-armed:text-primary-foreground pointer-events-none absolute top-1/2 right-3 flex size-8 items-center justify-center rounded-full transition-colors duration-kun-fast"
+                :style="{ opacity: 0, transform: 'translateY(-50%) scale(0.4)' }"
               >
-                <KunIcon name="lucide:reply" />
+                <KunIcon name="lucide:reply" class="kun-chat-swipe-glyph" />
+              </span>
+              <span
+                v-if="checksMounted && selectableSeqs(row.key).length"
+                aria-hidden="true"
+                :class="
+                  cn(
+                    'kun-chat-check border-default-400 bg-content1 text-primary-foreground pointer-events-none absolute left-2 flex size-6 items-center justify-center rounded-full border-2 sm:left-3',
+                    row.groupEnd ? 'bottom-3' : 'bottom-1.5'
+                  )
+                "
+              >
+                <span class="kun-chat-check__fill bg-primary absolute -inset-0.5 flex items-center justify-center rounded-full">
+                  <KunIcon name="lucide:check" class="text-base" />
+                </span>
               </span>
               <span
                 v-if="unreadSeq(row) !== null"
@@ -946,15 +1126,14 @@ defineExpose({
     </div>
 
     <!-- Rides up when the scroll-down button appears under it. Its place is the
-         `transform`; the entrance moves the separate `translate` property. -->
+         `transform`; the entrance uses the separate `scale` property. -->
     <Transition
-      enter-from-class="opacity-0 translate-y-2"
-      leave-to-class="opacity-0 translate-y-2"
+      name="kun-chat-fab"
     >
       <button
         v-if="mentionCount > 0"
         type="button"
-        class="bg-content1 text-default-600 hover:text-foreground absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full shadow-kun-md transition duration-kun-base ease-kun-out motion-reduce:transition-none"
+        class="bg-content1 text-default-600 hover:text-foreground kun-chat-fab absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full shadow-kun-md"
         :style="{ transform: showFab ? 'translateY(-3.5rem)' : 'none' }"
         :aria-label="t('chat.jumpToMention', { count: mentionCount })"
         @click="emit('jump-mention')"
@@ -964,32 +1143,29 @@ defineExpose({
           aria-hidden="true"
           class="bg-primary text-primary-foreground absolute -top-2.5 left-1/2 min-w-5 -translate-x-1/2 rounded-full px-1.5 text-center text-xs leading-5 font-medium tabular-nums"
         >
-          {{ mentionCount > 999 ? '999+' : mentionCount }}
+          <KunChatCounter :value="mentionCount > 999 ? '999+' : String(mentionCount)" />
         </span>
       </button>
     </Transition>
 
-    <Transition
-      enter-active-class="transition duration-kun-base ease-kun-out"
-      enter-from-class="opacity-0 translate-y-2"
-      leave-active-class="transition duration-kun-exit ease-kun-in"
-      leave-to-class="opacity-0 translate-y-2"
-    >
+    <Transition name="kun-chat-fab">
       <button
         v-if="showFab"
         type="button"
-        class="bg-content1 text-default-600 hover:text-foreground absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full shadow-kun-md transition-colors"
+        class="bg-content1 text-default-600 hover:text-foreground kun-chat-fab absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full shadow-kun-md"
         :aria-label="fabCount ? t('chat.scrollToBottomUnread', { count: fabCount }) : t('chat.scrollToBottom')"
         @click="onFab"
       >
         <KunIcon name="lucide:chevron-down" class="text-xl" />
-        <span
-          v-if="fabCount"
-          aria-hidden="true"
-          class="bg-primary text-primary-foreground absolute -top-1.5 left-1/2 min-w-5 -translate-x-1/2 rounded-full px-1.5 text-center text-xs leading-5 font-medium tabular-nums"
-        >
-          {{ fabCount > 999 ? '999+' : fabCount }}
-        </span>
+        <Transition name="kun-chat-fab">
+          <span
+            v-if="fabCount"
+            aria-hidden="true"
+            class="bg-primary text-primary-foreground absolute -top-1.5 left-1/2 min-w-5 -translate-x-1/2 rounded-full px-1.5 text-center text-xs leading-5 font-medium tabular-nums"
+          >
+            <KunChatCounter :value="fabCount > 999 ? '999+' : String(fabCount)" />
+          </span>
+        </Transition>
       </button>
     </Transition>
 
@@ -1002,12 +1178,17 @@ defineExpose({
     <KunChatMessageMenu
       :visible="!!menu"
       :position="menu?.position"
+      :anchor="menu?.anchor"
       :actions="menu?.actions ?? []"
       :reactions="menu && menu.message.kind === 'message' ? reactionOptions : []"
       :current-reaction="currentReaction"
+      :quick-reactions="quickReactions"
+      :recent-reactions="recentReactions"
+      :seen="seen"
       @select="onMenuSelect"
+      @seen-click="menu && emit('seen-click', menu.message)"
       @react="(r) => menu && emit('react', menu.message, r)"
-      @close="menu = null"
+      @close="closeMenu"
     />
 
     <KunLightbox
@@ -1035,6 +1216,84 @@ defineExpose({
     -webkit-touch-callout: none;
   }
 }
+/* Room for the avatar column and, in selection mode, for the row's shift. */
+[data-group] .kun-chat-row:not([data-kun-own]) {
+  --kun-chat-bubble-max: calc(100% - 5rem);
+}
+[data-group] .kun-chat-row:not([data-kun-own]) :deep(.kun-chat-bubble) {
+  max-width: min(85%, 34rem, var(--kun-chat-bubble-max));
+}
+/* The shift is telegram-tt's: 2.5rem in 200 ms ease-out, others' messages
+   only. The viewer's own already leave the left side free. */
+[data-checks] .kun-chat-row > [data-kun-swipe] {
+  transition: transform 200ms ease-out;
+}
+[data-selecting] .kun-chat-row:not([data-kun-own]) > [data-kun-swipe] {
+  transform: translateX(2.5rem);
+}
+.kun-chat-check {
+  transform: scale(0.4);
+  opacity: 0;
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+[data-selecting] .kun-chat-check {
+  transform: none;
+  opacity: 1;
+}
+.kun-chat-check__fill {
+  transform: scale(0);
+  transition: transform 150ms ease-in;
+}
+[data-selected] .kun-chat-check__fill {
+  transform: none;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-checks] .kun-chat-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: oklch(var(--primary-500) / 0.12);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+[data-selecting] .kun-chat-row[data-selected]::before {
+  opacity: 1;
+}
+
+.kun-chat-swipe-glyph {
+  transition: scale 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-armed] > .kun-chat-swipe-glyph {
+  scale: 1.2;
+}
+
+.kun-chat-fab {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms;
+}
+/* tweb's `--btn-corner-transition`. */
+.kun-chat-fab-enter-active {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 150ms ease-out;
+}
+.kun-chat-fab-leave-active {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 150ms ease-in,
+    opacity 150ms ease-in;
+}
+.kun-chat-fab-enter-from,
+.kun-chat-fab-leave-to {
+  scale: 0.3;
+  opacity: 0;
+}
+
 .kun-chat-row-flash {
   animation: kun-chat-flash 1.5s ease-out;
 }
@@ -1048,6 +1307,16 @@ defineExpose({
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  [data-checks] .kun-chat-row > [data-kun-swipe],
+  .kun-chat-check,
+  .kun-chat-row .kun-chat-check__fill,
+  [data-checks] .kun-chat-row::before,
+  .kun-chat-swipe-glyph,
+  .kun-chat-fab,
+  .kun-chat-fab-enter-active,
+  .kun-chat-fab-leave-active {
+    transition: none;
+  }
   .kun-chat-row-flash {
     animation-duration: 0.01s;
     outline: 2px solid oklch(var(--primary-500) / 0.5);

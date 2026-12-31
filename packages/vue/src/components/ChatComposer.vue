@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { size as floatingSize } from '@floating-ui/vue'
 import {
@@ -28,6 +28,7 @@ import { scrollItemIntoView } from '../utils/scrollItemIntoView'
 import { isKunCoarsePointer } from '../composables/useKunSwipeDismiss'
 import { useKunFloating } from '../composables/useKunFloating'
 import { useKunFloatingLayer } from '../composables/useKunFloatingLayer'
+import { useKunLongPress } from '../composables/useKunLongPress'
 import { useKunUniqueId } from '../composables/useKunUniqueId'
 import { kunChatMediaLabel, kunChatUserMap, resolveKunChatUser } from '../utils/chat'
 import type { KunChatComposerProps } from './types'
@@ -90,6 +91,10 @@ const emit = defineEmits<{
    *  the senders on screen for an empty query. Null when no mention is being
    *  typed any more. Not debounced, and only while `mentionItems` is passed. */
   'mention-query': [query: string | null]
+  /** The send button was right-clicked or long-pressed while there is
+   *  something to send: offer other ways of sending it at the button's
+   *  `event`, `anchor`. The message is not sent. */
+  'send-menu': [event: MouseEvent, anchor: HTMLElement]
 }>()
 
 defineSlots<{
@@ -272,6 +277,13 @@ const submit = () => {
   }
   nextTick(() => textarea.value?.focus())
 }
+
+const sendButton = ref<HTMLButtonElement | null>(null)
+const instance = getCurrentInstance()
+const sendPress = useKunLongPress({
+  enabled: () => canSend.value && !editing.value && !!instance?.vnode.props?.onSendMenu,
+  onMenu: (event) => sendButton.value && emit('send-menu', event, sendButton.value),
+})
 
 const sendsOnEnter = () =>
   props.enterToSend === 'auto' ? !isKunCoarsePointer() : props.enterToSend
@@ -492,29 +504,35 @@ defineExpose({
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <div v-if="bar" class="flex items-center gap-2 px-1 pb-2">
-      <KunIcon :name="bar.icon" class="text-primary shrink-0 text-xl" />
-      <div class="border-primary min-w-0 flex-1 border-l-2 pl-2">
-        <div class="text-primary-text truncate text-sm font-semibold">{{ bar.title }}</div>
-        <div class="text-default-600 truncate text-sm [:where(&)_*]:text-inherit">
-          <KunChatText
-            v-if="quote && !editing ? quote.text : bar.message.text"
-            :text="quote && !editing ? quote.text : bar.message.text"
-            :entities="quote && !editing ? quote.entities : bar.message.entities"
-            preview
-          />
-          <span v-else>{{ kunChatMediaLabel(bar.message.media, t) }}</span>
+    <Transition name="kun-chat-composer-bar">
+      <div v-if="bar" class="kun-chat-composer__bar">
+        <div :style="{ minHeight: 0, overflow: 'hidden' }">
+          <div :key="editing ? 'edit' : 'reply'" class="kun-chat-composer__bar-content flex items-center gap-2 px-1 pb-2">
+            <KunIcon :name="bar.icon" class="text-primary shrink-0 text-xl" />
+            <div class="border-primary min-w-0 flex-1 border-l-2 pl-2">
+              <div class="text-primary-text truncate text-sm font-semibold">{{ bar.title }}</div>
+              <div class="text-default-600 truncate text-sm [:where(&)_*]:text-inherit">
+                <KunChatText
+                  v-if="quote && !editing ? quote.text : bar.message.text"
+                  :text="quote && !editing ? quote.text : bar.message.text"
+                  :entities="quote && !editing ? quote.entities : bar.message.entities"
+                  preview
+                />
+                <span v-else>{{ kunChatMediaLabel(bar.message.media, t) }}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="text-default-500 hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-default/20"
+              :aria-label="editing ? t('chatComposer.cancelEdit') : t('chatComposer.cancelReply')"
+              @click="cancelBar"
+            >
+              <KunIcon name="lucide:x" />
+            </button>
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        class="text-default-500 hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-default/20"
-        :aria-label="editing ? t('chatComposer.cancelEdit') : t('chatComposer.cancelReply')"
-        @click="cancelBar"
-      >
-        <KunIcon name="lucide:x" />
-      </button>
-    </div>
+    </Transition>
 
     <div v-if="attachments.length" class="flex gap-2 overflow-x-auto px-1 pb-2">
       <div
@@ -635,18 +653,32 @@ defineExpose({
         </span>
       </span>
       <button
+        ref="sendButton"
         type="button"
         :disabled="!canSend"
+        :data-ready="canSend || undefined"
         :class="
           cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
-            canSend ? 'text-primary hover:bg-primary/15' : 'text-default-400 cursor-default'
+            'kun-chat-composer__send relative flex size-10 shrink-0 items-center justify-center rounded-full',
+            canSend ? 'text-primary-foreground' : 'text-default-400 cursor-default'
           )
         "
         :aria-label="editing ? t('chatComposer.save') : t('chatComposer.send')"
         @click="submit"
+        @pointerdown="sendPress.pointerdown"
+        @pointermove="sendPress.pointermove"
+        @pointerup="sendPress.pointerup"
+        @pointercancel="sendPress.pointercancel"
+        @contextmenu="sendPress.contextmenu"
       >
-        <KunIcon :name="editing ? 'lucide:check' : 'lucide:send-horizontal'" class="text-xl" />
+        <span aria-hidden="true" class="kun-chat-composer__send-fill bg-primary absolute inset-0.5 rounded-full" />
+        <Transition name="kun-chat-composer-icon">
+          <KunIcon
+            :key="editing ? 'save' : 'send'"
+            :name="editing ? 'lucide:check' : 'lucide:send-horizontal'"
+            class="absolute text-xl"
+          />
+        </Transition>
       </button>
     </div>
 
@@ -711,3 +743,82 @@ defineExpose({
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.kun-chat-composer__bar {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.kun-chat-composer__bar-content {
+  animation: kun-chat-composer-rise 200ms ease-out;
+}
+.kun-chat-composer-bar-enter-active,
+.kun-chat-composer-bar-leave-active {
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 200ms ease-out;
+}
+.kun-chat-composer-bar-enter-from,
+.kun-chat-composer-bar-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+@keyframes kun-chat-composer-rise {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}
+
+.kun-chat-composer__send {
+  transition: transform 150ms ease-out;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.kun-chat-composer__send:not(:disabled):active {
+  transform: scale(0.88);
+}
+.kun-chat-composer__send-fill {
+  transform: scale(0.4);
+  opacity: 0;
+  transition:
+    transform 150ms ease-in,
+    opacity 150ms ease-in;
+}
+.kun-chat-composer__send[data-ready] .kun-chat-composer__send-fill {
+  transform: none;
+  opacity: 1;
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 120ms ease-out;
+}
+.kun-chat-composer-icon-enter-active,
+.kun-chat-composer-icon-leave-active {
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+.kun-chat-composer-icon-enter-from {
+  transform: scale(0.4) rotate(-45deg);
+  opacity: 0;
+}
+.kun-chat-composer-icon-leave-to {
+  transform: scale(0.4) rotate(45deg);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kun-chat-composer__bar-content {
+    animation: none;
+  }
+  .kun-chat-composer-bar-enter-active,
+  .kun-chat-composer-bar-leave-active,
+  .kun-chat-composer__send,
+  .kun-chat-composer__send .kun-chat-composer__send-fill,
+  .kun-chat-composer__send[data-ready] .kun-chat-composer__send-fill,
+  .kun-chat-composer-icon-enter-active,
+  .kun-chat-composer-icon-leave-active {
+    transition: none;
+  }
+}
+</style>
