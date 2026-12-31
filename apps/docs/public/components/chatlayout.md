@@ -14,13 +14,14 @@ import type {
   KunChatMessage,
   KunChatMessageAction,
   KunChatReplyQuote,
+  KunChatSeen,
   KunChatTypingEvent,
 } from '@kungal/ui-vue'
 import {
   DEMO_TZ,
   ME,
   demoMessage,
-  demoReactions,
+  demoReactionSet,
   demoReplyTo,
   demoUsers,
   makeDirectConversation,
@@ -29,7 +30,9 @@ import {
 
 // A whole chat screen: list and conversation side by side once the layout is
 // 48rem wide, one at a time below that; `resizable` makes the list draggable. Sending goes through a pending state, the third message
-// you send fails (retry it from the red button), and 雪之下小春 answers.
+// you send fails (retry it from the red button), and 雪之下小春 answers. Swipe a
+// message left, or double-click beside it, to reply; choose 选择 in its menu to
+// pick several; right-click a conversation or the send button.
 const conversations = ref([
   { id: 'direct', kind: 'direct' as const, messages: makeDirectConversation(), lastReadSeq: 16, peerReadSeq: 14 },
   { id: 'group', kind: 'group' as const, messages: makeGroupConversation(), lastReadSeq: 210, peerReadSeq: 210 },
@@ -44,6 +47,11 @@ const replyTo = ref<KunChatMessage | null>(null)
 const quote = ref<KunChatReplyQuote | null>(null)
 const editing = ref<KunChatMessage | null>(null)
 const typing = ref<KunChatTypingEvent[]>([])
+const selecting = ref(false)
+const selected = ref<number[]>([])
+const seen = ref<KunChatSeen | null>(null)
+const recent = ref(['heart', 'party'])
+const markedUnread = ref(false)
 const list = ref<{ scrollToSeq: (seq: number) => boolean } | null>(null)
 
 let sent = 0
@@ -104,6 +112,7 @@ const react = (message: KunChatMessage, reaction: string | null) => {
     .map((r) => (r.reacted ? { ...r, count: r.count - 1, reacted: false } : r))
     .filter((r) => r.count > 0)
   if (reaction) {
+    recent.value = [reaction, ...recent.value.filter((k) => k !== reaction)]
     const hit = reactions.find((r) => r.reaction === reaction)
     if (hit) Object.assign(hit, { count: hit.count + 1, reacted: true })
     else reactions.push({ reaction, count: 1, reacted: true })
@@ -120,12 +129,38 @@ const onAction = (action: string, message: KunChatMessage, detail: { quote?: Kun
     editing.value = message
   } else if (action === 'delete') {
     const c = open.value!
-    c.messages = c.messages.filter((m) => m !== message)
+    c.messages = c.messages.filter((m) => m.seq !== message.seq)
+  } else if (action === 'select') {
+    selecting.value = true
+    selected.value = [message.seq]
   } else if (action === 'pin' || action === 'unpin') {
     const c = open.value!
     const i = c.messages.indexOf(message)
     c.messages[i] = { ...message, pinned_at: action === 'pin' ? now() : null }
   }
+}
+
+const stopSelecting = () => {
+  selecting.value = false
+  selected.value = []
+}
+const onSelection = (action: string) => {
+  const c = open.value!
+  if (action === 'delete') c.messages = c.messages.filter((m) => !selected.value.includes(m.seq))
+  stopSelecting()
+}
+const openConversation = (id: string | null) => {
+  stopSelecting()
+  openId.value = id
+}
+
+// Only the viewer's own messages in a group say who has read them.
+const onMenuOpen = (message: KunChatMessage) => {
+  if (open.value?.kind !== 'group' || message.sender_id !== ME) return
+  seen.value = { count: 0, users: [], loading: true }
+  later(400, () => {
+    if (seen.value) seen.value = { count: 3, users: demoUsers.slice(1, 4) }
+  })
 }
 
 const actions = (message: KunChatMessage, own: boolean): KunChatMessageAction[] => [
@@ -134,6 +169,8 @@ const actions = (message: KunChatMessage, own: boolean): KunChatMessageAction[] 
   'copy',
   ...(own && message.text ? (['edit'] as const) : []),
   message.pinned_at ? 'unpin' : 'pin',
+  'forward',
+  'select',
   'retry',
   own ? 'delete' : 'report',
 ]
@@ -163,7 +200,7 @@ const unread = (c: (typeof conversations.value)[number]) =>
             :selected="openId === 'direct'"
             :time-zone="DEMO_TZ"
             :trailing-actions="[{ key: 'archive', label: '归档', icon: 'lucide:archive' }]"
-            @click="openId = 'direct'"
+            @click="openConversation('direct')"
           />
           <KunChatConversationItem
             title="Galgame 汉化交流 · 校对组"
@@ -172,11 +209,13 @@ const unread = (c: (typeof conversations.value)[number]) =>
             :last-message="last(conversations[1]!)"
             :users="demoUsers"
             :current-user-id="ME"
-            :unread-count="openId === 'group' ? 0 : 4"
+            :unread-count="0"
             muted
             :selected="openId === 'group'"
             :time-zone="DEMO_TZ"
-            @click="openId = 'group'"
+            :marked-unread="markedUnread"
+            @click="((markedUnread = false), openConversation('group'))"
+            @contextmenu="markedUnread = !markedUnread"
           />
         </div>
       </template>
@@ -190,7 +229,7 @@ const unread = (c: (typeof conversations.value)[number]) =>
           :subtitle="open.kind === 'group' ? '4 位成员' : '最近在线'"
           :typing="open.kind === 'direct' ? typing : []"
           :users="demoUsers"
-          @back="openId = null"
+          @back="openConversation(null)"
         />
         <KunChatPinnedBar
           v-if="pinned.length"
@@ -207,23 +246,38 @@ const unread = (c: (typeof conversations.value)[number]) =>
           :kind="open.kind"
           :last-read-seq="open.lastReadSeq"
           :peer-read-seq="open.peerReadSeq"
-          :reaction-options="demoReactions"
+          v-model:selected="selected"
+          :selecting="selecting"
+          :reaction-options="demoReactionSet"
+          :quick-reactions="['heart', 'party', 'love', 'clap', 'sob', 'fire', 'salute']"
+          :recent-reactions="recent"
+          :sender-tags="{ '1004': { label: '组长', kind: 'owner' }, '1003': { label: '', kind: 'admin' } }"
+          :seen="seen"
           :actions="actions"
           :time-zone="DEMO_TZ"
           @action="onAction"
           @react="react"
           @retry="retry"
+          @menu-open="onMenuOpen"
+          @menu-close="seen = null"
         />
-        <KunChatComposer
-          v-model="draft"
-          v-model:reply-to="replyTo"
-          v-model:quote="quote"
-          v-model:editing="editing"
-          :users="demoUsers"
-          @send="send"
-          @edit="edit"
-          @edit-last="editLast"
-        />
+        <KunChatSelectionBar
+          :visible="selecting"
+          :count="selected.length"
+          @close="stopSelecting"
+          @action="onSelection"
+        >
+          <KunChatComposer
+            v-model="draft"
+            v-model:reply-to="replyTo"
+            v-model:quote="quote"
+            v-model:editing="editing"
+            :users="demoUsers"
+            @send="send"
+            @edit="edit"
+            @edit-last="editLast"
+          />
+        </KunChatSelectionBar>
       </template>
 
       <template #empty>

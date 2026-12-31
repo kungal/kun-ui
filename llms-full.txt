@@ -1,6 +1,6 @@
 # KunUI — full documentation for LLMs
 
-> Cross-framework component library — 89 Tailwind v4 Vue components, framework-agnostic design tokens + core, with a Nuxt layer. Published on npm under the @kungal scope; the four packages are versioned in lockstep.
+> Cross-framework component library — 90 Tailwind v4 Vue components, framework-agnostic design tokens + core, with a Nuxt layer. Published on npm under the @kungal scope; the four packages are versioned in lockstep.
 
 This file inlines the integration guide plus a component reference. For the compact index see llms.txt.
 
@@ -46,7 +46,7 @@ version** (lockstep semver — always install matching versions).
 | --- | --- | --- |
 | `@kungal/ui-tokens` | Framework-agnostic Tailwind v4 theme: semantic colors, radius, z-index, animations, optional base layer. **Pure CSS.** | Always (you `@import` it in your stylesheet). |
 | `@kungal/ui-core` | Framework-agnostic TypeScript core: `cn()`, the variant/class matrix, the radius system, the bundled-icon registry, shared types (`KunUIColor`, `KunUser`, …). **No Vue/React.** | Pulled in automatically; you import from it only for icon registration or shared types. |
-| `@kungal/ui-vue` | The Vue 3 component layer (89 components). Works in **any** Vue 3.5+ app. Decoupled from Nuxt. | Plain Vue / Vite apps. |
+| `@kungal/ui-vue` | The Vue 3 component layer (90 components). Works in **any** Vue 3.5+ app. Decoupled from Nuxt. | Plain Vue / Vite apps. |
 | `@kungal/ui-nuxt` | A **Nuxt 4 layer** that wraps `@kungal/ui-vue`: auto-imports all components & composables and injects `NuxtLink` + `@nuxt/icon` + `@nuxt/image`. | Nuxt apps. |
 
 `@kungal/ui-nuxt` depends on `@kungal/ui-vue` + `@kungal/ui-tokens`, and
@@ -738,7 +738,7 @@ three fields. `KunAvatar` navigates to `userLinkTemplate` (§7) on click.
 ---
 
 <!-- AUTO-GENERATED component reference (pnpm gen:llms) — do not edit -->
-## 12. Component reference (89)
+## 12. Component reference (90)
 
 **Layout & display:** `KunCard` · `KunDivider` · `KunHeader` · `KunInfo` · `KunBanner` · `KunProgress` · `KunBadge` · `KunChip` · `KunKbd` · `KunScrollShadow` · `KunSplitPane` · `KunFadeCard` · `KunNull` · `KunAccordion` · `KunAccordionItem` · `KunSkeleton` · `KunSkeletonSwap` · `KunSteps` · `KunTimeline` · `KunTimelineItem`
 
@@ -748,7 +748,7 @@ three fields. `KunAvatar` navigates to `userLinkTemplate` (§7) on click.
 
 **Navigation & overlays:** `KunLink` · `KunNavItem` · `KunTab` · `KunTabPanel` · `KunTabPanels` · `KunModal` · `KunDrawer` · `KunTooltip` · `KunPopover` · `KunHoverCard` · `KunDropdown` · `KunContextMenu` · `KunCommandPalette` · `KunCommandSearch` · `KunPagination` · `KunLightbox` · `KunLightboxGallery` · `KunLightboxGalleryItem`
 
-**Chat:** `KunChatLayout` · `KunChatMessageList` · `KunChatBubble` · `KunChatText` · `KunChatComposer` · `KunChatConversationItem` · `KunChatHeader` · `KunChatPinnedBar` · `KunChatRequestBar` · `KunChatMessageMenu` · `KunChatReactionPicker` · `KunChatTyping`
+**Chat:** `KunChatLayout` · `KunChatMessageList` · `KunChatBubble` · `KunChatText` · `KunChatComposer` · `KunChatConversationItem` · `KunChatHeader` · `KunChatPinnedBar` · `KunChatSelectionBar` · `KunChatRequestBar` · `KunChatMessageMenu` · `KunChatReactionPicker` · `KunChatTyping`
 
 **Forms:** `KunInput` · `KunTextarea` · `KunNumberInput` · `KunPinInput` · `KunSelect` · `KunAutocomplete` · `KunSwitch` · `KunCheckBox` · `KunCheckBoxGroup` · `KunSlider` · `KunRadioGroup` · `KunDatePicker` · `KunFileInput` · `KunTagInput` · `KunUpload`
 
@@ -875,6 +875,7 @@ when upgrading. Release process: see [`RELEASING.md`](./RELEASING.md).
 - **KunChatConversationItem** — Conversation-list row: avatar, title, time + status, preview (typing › draft › last message), unread / @ badges, muted, pinned, selected; touch swipe actions.
 - **KunChatHeader** — Conversation top bar: back (mobile), avatar, title, subtitle that becomes "typing…"; #actions slot.
 - **KunChatPinnedBar** — Pinned-message bar: newest first, each click emits `jump(seq)` and steps to the next older one.
+- **KunChatSelectionBar** — Selection-mode bar: count, close, copy / forward / delete or your own actions; slides over the composer or header it wraps.
 - **KunChatRequestBar** — Message-request bar: accept / delete / block / report, with a per-action loading state.
 - **KunChatMessageMenu** — Message context menu at a point: quick-reaction row (expands to the full picker) + site-chosen actions (reply, quote, copy, edit, pin, unpin, delete, report, retry, or custom items).
 - **KunChatReactionPicker** — Reaction vocabulary grid (v-model key | null); animated `image_url` art or native emoji; one reaction per person.

@@ -35,6 +35,8 @@ export const NOT_GENERATED = {
     'A live measurement, not a design value: useBodyScrollLock writes it while a web overlay hides the page scrollbar.',
   '--ease-out':
     'No class uses it. The components write the CSS keyword `ease-out` in inline transitions and scoped keyframes, and the scanner cannot tell that from the utility.',
+  '--ease-in':
+    'No class uses it, as with `--ease-out`: the chat components write the CSS keyword `ease-in` in scoped transitions and WAAPI keyframes.',
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url))

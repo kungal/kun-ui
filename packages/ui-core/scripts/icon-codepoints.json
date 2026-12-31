@@ -52,5 +52,11 @@
   "lucide:archive": "0xE032",
   "lucide:mail": "0xE033",
   "lucide:mail-open": "0xE034",
-  "lucide:sticker": "0xE035"
+  "lucide:sticker": "0xE035",
+  "lucide:users": "0xE036",
+  "lucide:link-2": "0xE037",
+  "lucide:forward": "0xE038",
+  "lucide:message-square-reply": "0xE039",
+  "lucide:timer": "0xE03A",
+  "lucide:chart-column": "0xE03B"
 }

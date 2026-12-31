@@ -32,14 +32,43 @@ const plainCurrent = ref<string | null>(null)
 </template>
 ```
 
+### Categories.vue
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { demoReactionSet } from '~/utils/chatDemo'
+
+// The recently used keys are yours to keep: newest first, wherever the site
+// stores such things.
+const current = ref<string | null>(null)
+const recent = ref(['heart', 'salute', 'whale'])
+const remember = (key: string | null) => {
+  if (key) recent.value = [key, ...recent.value.filter((k) => k !== key)].slice(0, 16)
+}
+</script>
+
+<template>
+  <div class="bg-content1 border-default/20 w-full max-w-sm rounded-kun-lg border p-1">
+    <KunChatReactionPicker
+      v-model="current"
+      :options="demoReactionSet"
+      :recent-reactions="recent"
+      @select="remember"
+    />
+  </div>
+</template>
+```
+
 ## Props
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `options` * | `KunChatReactionOption[]` | — | The reaction vocabulary, as `GET /v2/chat/reactions` serves it. |
+| `options` * | `KunChatReactionOption[]` | — | The reaction vocabulary, as `GET /v2/chat/reactions` serves it. Once an option has a `category`, the picker gains tabs, a search field and a scroller of its own, 22rem tall unless you pass a `style` height, and mounts only the rows near its viewport. |
 | `ariaLabel` | `string` | `locale chat.reactions` | Accessible name of the grid. |
 | `columns` | `number` | `8` | Columns of the grid. |
 | `modelValue` | `string \| null` | `null` | The viewer's current reaction key, or null. |
+| `recentReactions` | `string[]` | `[]` | Keys of recently used reactions, newest first, as the first section. Only with categories. |
 
 ## Events
 

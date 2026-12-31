@@ -393,6 +393,48 @@ abstract final class KunIcons {
     fontPackage: _package,
   );
 
+  /// lucide: users
+  static const IconData users = IconData(
+    0xE036,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
+  /// lucide: link-2
+  static const IconData link2 = IconData(
+    0xE037,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
+  /// lucide: forward
+  static const IconData forward = IconData(
+    0xE038,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
+  /// lucide: message-square-reply
+  static const IconData messageSquareReply = IconData(
+    0xE039,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
+  /// lucide: timer
+  static const IconData timer = IconData(
+    0xE03A,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
+  /// lucide: chart-column
+  static const IconData chartColumn = IconData(
+    0xE03B,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
   /// lucide: heart, filled — the web's `fill-current` on it.
   static const IconData heartFilled = IconData(
     0xE01F,

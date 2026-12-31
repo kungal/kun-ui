@@ -115,6 +115,7 @@ const components = [
   ['KunChatConversationItem', 'Chat', 'Conversation-list row: avatar, title, time + status, preview (typing › draft › last message), unread / @ badges, muted, pinned, selected; touch swipe actions.'],
   ['KunChatHeader', 'Chat', 'Conversation top bar: back (mobile), avatar, title, subtitle that becomes "typing…"; #actions slot.'],
   ['KunChatPinnedBar', 'Chat', 'Pinned-message bar: newest first, each click emits `jump(seq)` and steps to the next older one.'],
+  ['KunChatSelectionBar', 'Chat', 'Selection-mode bar: count, close, copy / forward / delete or your own actions; slides over the composer or header it wraps.'],
   ['KunChatRequestBar', 'Chat', 'Message-request bar: accept / delete / block / report, with a per-action loading state.'],
   ['KunChatMessageMenu', 'Chat', 'Message context menu at a point: quick-reaction row (expands to the full picker) + site-chosen actions (reply, quote, copy, edit, pin, unpin, delete, report, retry, or custom items).'],
   ['KunChatReactionPicker', 'Chat', 'Reaction vocabulary grid (v-model key | null); animated `image_url` art or native emoji; one reaction per person.'],

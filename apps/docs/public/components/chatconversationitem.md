@@ -23,6 +23,7 @@ const last = {
   gone: demoMessage(ME, demoTime(40, '12:00'), '谢谢你的补丁!'),
 }
 const selected = ref('haru')
+const log = ref('')
 const typing = ref<KunChatTypingEvent[]>([])
 let timer: ReturnType<typeof setInterval> | undefined
 // A typing notification lapses after 6 s; renew it every 5 s, as a client does.
@@ -71,6 +72,7 @@ onBeforeUnmount(() => clearInterval(timer))
       last-message-sender="樱小路露娜"
       :unread-count="128"
       muted
+      @contextmenu="(e) => (log = `contextmenu → ${e.clientX}, ${e.clientY}`)"
       :selected="selected === 'group'"
       :time-zone="DEMO_TZ"
       @click="selected = 'group'"
@@ -80,8 +82,10 @@ onBeforeUnmount(() => clearInterval(timer))
       :last-message="last.gone"
       last-message-sender="你"
       status="sent"
+      marked-unread
       :time-zone="DEMO_TZ"
     />
+    <p v-if="log" class="text-foreground-muted px-3 py-1 text-xs">{{ log }}</p>
   </div>
 </template>
 ```
@@ -130,11 +134,11 @@ const log = ref('')
 | `currentUserId` | `string` | — | The viewer's id, so a service message can say "you". |
 | `draft` | `KunChatFormattedText \| null` | `null` | An unsent draft replaces the preview with "草稿：…". |
 | `href` | `string` | — | Render the row as a link. Without it the row is a button. |
-| `kind` | `KunChatKind` | `"direct"` | A group prefixes the preview with its sender and names who is typing; a direct chat does neither. |
+| `kind` | `KunChatKind` | `"direct"` | A group has an icon before its title, prefixes the preview with its sender and names who is typing; a direct chat does none of these. |
 | `lastMessage` | `KunChatMessage \| null` | `null` | The newest message, previewed on the second line. |
 | `lastMessageSender` | `string \| null` | `null` | Who sent `lastMessage`, as the preview prefix ("你：", "鲲："). Omitted in a direct chat for the other side's messages. |
 | `leadingActions` | `KunChatSwipeAction[]` | `[]` | Revealed by swiping right on a touch screen. |
-| `markedUnread` | `boolean` | `false` | "Mark as unread" was used: a badge with no number. |
+| `markedUnread` | `boolean` | `false` | "Mark as unread" was used: a dot where the badge would be. |
 | `mentionCount` | `number` | `0` | Unread mentions: an @ badge. |
 | `muted` | `boolean` | `false` | A muted conversation's badge is grey. |
 | `pinned` | `boolean` | `false` | A pin icon where the badge would be. |
@@ -156,6 +160,7 @@ const log = ref('')
 | --- | --- | --- |
 | `action` | `key: string` | A swipe action was tapped. |
 | `click` | `event: MouseEvent` | The row was activated. With `href` it also navigates. |
+| `contextmenu` | `event: MouseEvent` | Right click, or a long press on a touch screen: open a menu of your own at the event's `clientX` / `clientY`. The browser's menu is suppressed; without a listener it opens as usual. |
 
 ## Slots
 

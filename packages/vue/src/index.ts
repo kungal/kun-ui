@@ -24,6 +24,7 @@ import KunChatMessageMenu from './components/ChatMessageMenu.vue'
 import KunChatPinnedBar from './components/ChatPinnedBar.vue'
 import KunChatReactionPicker from './components/ChatReactionPicker.vue'
 import KunChatRequestBar from './components/ChatRequestBar.vue'
+import KunChatSelectionBar from './components/ChatSelectionBar.vue'
 import KunChatText from './components/ChatText.vue'
 import KunChatTyping from './components/ChatTyping.vue'
 import KunCheckBox from './components/CheckBox.vue'
@@ -117,6 +118,7 @@ export {
   KunChatPinnedBar,
   KunChatReactionPicker,
   KunChatRequestBar,
+  KunChatSelectionBar,
   KunChatText,
   KunChatTyping,
   KunCheckBox,
@@ -310,6 +312,10 @@ export type {
   KunChatContext,
   KunChatReaction,
   KunChatReactionOption,
+  KunChatMemberRole,
+  KunChatForwardFrom,
+  KunChatPoll,
+  KunChatPollOption,
   KunChatSendStatus,
   KunChatUser,
   KunChatTypingEvent,
@@ -363,6 +369,7 @@ const components: Record<KunComponentName, Component> = {
   KunChatPinnedBar,
   KunChatReactionPicker,
   KunChatRequestBar,
+  KunChatSelectionBar,
   KunChatText,
   KunChatTyping,
   KunCheckBox,

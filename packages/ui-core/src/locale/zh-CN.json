@@ -60,7 +60,14 @@
       "reactions": "回应",
       "reactionCount": "{label}，{count} 人",
       "back": "返回",
-      "members": "{count} 位成员"
+      "members": "{count} 位成员",
+      "group": "群组",
+      "markedUnread": "已标为未读",
+      "forwardedFrom": "转发自 {name}",
+      "forwarded": "转发的消息",
+      "expires": "会自动删除",
+      "roleOwner": "群主",
+      "roleAdmin": "管理员"
     },
     "chatComposer": {
       "placeholder": "发消息…",
@@ -92,12 +99,40 @@
       "report": "举报",
       "retry": "重新发送",
       "moreReactions": "更多回应",
-      "fewerReactions": "收起回应"
+      "fewerReactions": "收起回应",
+      "replies": "查看 {count} 条回复",
+      "viewReplies": "查看回复",
+      "copyLink": "复制消息链接",
+      "forward": "转发",
+      "select": "选择",
+      "seen": "{count} 人已读",
+      "seenNone": "还没有人读",
+      "seenLoading": "正在加载已读情况"
     },
     "chatPinned": {
       "label": "置顶消息",
       "indexed": "置顶消息 #{index}",
       "unpin": "取消置顶"
+    },
+    "chatPoll": {
+      "label": "投票",
+      "anonymous": "匿名投票",
+      "public": "公开投票",
+      "multiple": "多选",
+      "closed": "已结束",
+      "voters": "{count} 人已投票",
+      "noVoters": "还没有人投票",
+      "vote": "投票",
+      "retract": "撤回投票",
+      "result": "{text}，{percent}%，{count} 票",
+      "chosen": "你选了这一项"
+    },
+    "chatReactions": {
+      "search": "搜索表情",
+      "recent": "最近使用",
+      "other": "其他",
+      "categories": "表情分类",
+      "empty": "没有找到表情"
     },
     "chatRequest": {
       "title": "消息请求",
@@ -106,6 +141,11 @@
       "delete": "删除",
       "block": "拉黑",
       "report": "举报"
+    },
+    "chatSelection": {
+      "label": "已选消息",
+      "count": "已选择 {count} 条",
+      "cancel": "取消选择"
     },
     "chatService": {
       "groupCreated": "{actor} 创建了群组",

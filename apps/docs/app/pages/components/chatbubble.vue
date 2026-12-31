@@ -9,6 +9,8 @@ import Sticker from '~/examples/chatbubble/Sticker.vue'
 import StickerSrc from '~/examples/chatbubble/Sticker.vue?raw'
 import Status from '~/examples/chatbubble/Status.vue'
 import StatusSrc from '~/examples/chatbubble/Status.vue?raw'
+import Poll from '~/examples/chatbubble/Poll.vue'
+import PollSrc from '~/examples/chatbubble/Poll.vue?raw'
 import Reactions from '~/examples/chatbubble/Reactions.vue'
 import ReactionsSrc from '~/examples/chatbubble/Reactions.vue?raw'
 import Service from '~/examples/chatbubble/Service.vue'
@@ -44,6 +46,14 @@ import meta from '~/generated/component-meta.json'
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">服务消息与上下文卡片</h2>
     <Demo title="Service.vue" :source="ServiceSrc"><Service /></Demo>
+
+    <h2 class="mt-8 mb-1 text-xl font-semibold">投票</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      消息带 <code>poll</code> 时,正文是问题。投票前是圆圈(多选是方框加「投票」按钮),投票后或结束后显示百分比、进度条和自己的选择。
+      <code>vote</code> 的空数组表示撤回;公开投票里点一个结果发出 <code>poll-voters</code>。
+      群推送里的 <code>chosen</code> 总是空的,更新时要保留已知的那份。
+    </p>
+    <Demo title="Poll.vue" :source="PollSrc"><Poll /></Demo>
 
     <h2 class="mt-10 mb-1 text-xl font-semibold">属性</h2>
     <PropsTable :rows="meta.KunChatBubble.props" />

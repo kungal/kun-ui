@@ -5,6 +5,8 @@ import Group from '~/examples/chatmessagelist/Group.vue'
 import GroupSrc from '~/examples/chatmessagelist/Group.vue?raw'
 import Paging from '~/examples/chatmessagelist/Paging.vue'
 import PagingSrc from '~/examples/chatmessagelist/Paging.vue?raw'
+import Selection from '~/examples/chatmessagelist/Selection.vue'
+import SelectionSrc from '~/examples/chatmessagelist/Selection.vue?raw'
 import Thousands from '~/examples/chatmessagelist/Thousands.vue'
 import ThousandsSrc from '~/examples/chatmessagelist/Thousands.vue?raw'
 import meta from '~/generated/component-meta.json'
@@ -25,12 +27,30 @@ import meta from '~/generated/component-meta.json'
     <h2 class="mt-10 mb-1 text-xl font-semibold">私聊:从未读处打开</h2>
     <p class="text-foreground-muted mb-2 text-sm">
       <code>last-read-seq</code> 取打开会话时的已读位置,之后保持不变——分隔线就停在那里,列表从它开始显示;
-      <code>@read</code> 报告真正看到的位置,由站点去标记已读。右键或长按消息弹出菜单,触屏上左滑回复。
+      <code>@read</code> 报告真正看到的位置,由站点去标记已读。右键或长按消息弹出菜单;触屏上左滑、触控板上双指左滑,或双击消息旁的空白处,都是回复。
     </p>
     <Demo title="Direct.vue" :source="DirectSrc"><Direct /></Demo>
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">群聊、服务消息与跳转</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      名字的颜色由用户 id 决定,到处一致;<code>sender-tags</code> 在名字那一行的右端放标签,
+      群主与管理员没有标签时显示身份,消息自带的 <code>sender_role</code> / <code>sender_tag</code> 优先。
+    </p>
     <Demo title="Group.vue" :source="GroupSrc"><Group /></Demo>
+
+    <h2 class="mt-8 mb-1 text-xl font-semibold">多选</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      <code>selecting</code> 打开时,行右移让出圆形勾选框,点整行即选中,鼠标拖过多行选中一段,
+      菜单、滑动、链接和灯箱都停用。<code>v-model:selected</code> 是选中消息的 seq。
+    </p>
+    <Demo title="Selection.vue" :source="SelectionSrc"><Selection /></Demo>
+
+    <h2 class="mt-8 mb-1 text-xl font-semibold">动画什么时候出现</h2>
+    <p class="text-foreground-muted mb-2 text-sm">
+      打开着的会话里来去的消息才有动画:自己发的从输入框升起,别人的从侧面滑入,删除的缩小淡出,
+      上方的行一起移动。首次载入、翻历史和跳转没有动画。待发送的消息变成已发送时不会重放——前提是两者带着同一个
+      <code>client_message_id</code>。系统设置了减少动态效果时全部关闭。
+    </p>
 
     <h2 class="mt-8 mb-1 text-xl font-semibold">双向翻页与窗口</h2>
     <p class="text-foreground-muted mb-2 text-sm">
