@@ -224,6 +224,17 @@ for (const ns of namespaces) {
     // (a two-placeholder chat string was the first to need it, and CI's
     // `dart format --set-exit-if-changed` failed on 2.51.0).
     const head = `  String ${ident(k, 'key')}({${sig}}) =>`
+    // Past 80 the signature breaks as well, one parameter a line; three
+    // placeholders were the first to need it (the poll's `result`).
+    const headLines =
+      head.length <= 80
+        ? [head]
+        : [
+            `  String ${ident(k, 'key')}(`,
+            ...names.map(
+              (p, i) => `          ${i ? '' : '{'}required Object ${p}${i === names.length - 1 ? '}) =>' : ','}`
+            ),
+          ]
     const tail = `_${ident(k, 'key')}${body};`
     const chain = [
       `      _${ident(k, 'key')}`,
@@ -236,8 +247,8 @@ for (const ns of namespaces) {
       ...(`${head} ${tail}`.length <= 80
         ? [`${head} ${tail}`]
         : `      ${tail}`.length <= 80 || names.length < 2
-          ? [head, `      ${tail}`]
-          : [head, ...chain]),
+          ? [...headLines, `      ${tail}`]
+          : [...headLines, ...chain]),
       ''
     )
   }

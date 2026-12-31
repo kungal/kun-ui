@@ -561,7 +561,10 @@ class KunChatPollStrings {
       _voters.replaceAll('{count}', '$count');
 
   /// `en`: {text}, {percent}%, votes: {count}
-  String result({required Object text, required Object percent, required Object count}) =>
+  String result(
+          {required Object text,
+          required Object percent,
+          required Object count}) =>
       _result
           .replaceAll('{text}', '$text')
           .replaceAll('{percent}', '$percent')
