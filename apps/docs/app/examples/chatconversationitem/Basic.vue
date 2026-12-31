@@ -14,6 +14,7 @@ const last = {
   gone: demoMessage(ME, demoTime(40, '12:00'), '谢谢你的补丁!'),
 }
 const selected = ref('haru')
+const log = ref('')
 const typing = ref<KunChatTypingEvent[]>([])
 let timer: ReturnType<typeof setInterval> | undefined
 // A typing notification lapses after 6 s; renew it every 5 s, as a client does.
@@ -62,6 +63,7 @@ onBeforeUnmount(() => clearInterval(timer))
       last-message-sender="樱小路露娜"
       :unread-count="128"
       muted
+      @contextmenu="(e) => (log = `contextmenu → ${e.clientX}, ${e.clientY}`)"
       :selected="selected === 'group'"
       :time-zone="DEMO_TZ"
       @click="selected = 'group'"
@@ -71,7 +73,9 @@ onBeforeUnmount(() => clearInterval(timer))
       :last-message="last.gone"
       last-message-sender="你"
       status="sent"
+      marked-unread
       :time-zone="DEMO_TZ"
     />
+    <p v-if="log" class="text-foreground-muted px-3 py-1 text-xs">{{ log }}</p>
   </div>
 </template>

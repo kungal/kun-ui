@@ -1005,11 +1005,18 @@
         "description": "Finds a loaded message by seq — the text a \"pinned a message\" service line quotes, and what a reply preview shows when the server left the text out (`reply_to.omitted`)."
       },
       {
+        "name": "senderTag",
+        "type": "KunChatSenderTag | null",
+        "required": false,
+        "default": "null",
+        "description": "The label at the right end of the sender's name line, e.g. their group tag. `sender_role` and `sender_tag` on the message itself win over it."
+      },
+      {
         "name": "showSender",
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Show the sender's name on top: group chats, first of a run."
+        "description": "Show the sender's name on top: group chats, first of a run. Each sender keeps one colour, picked from the semantic ones by their id."
       },
       {
         "name": "status",
@@ -1033,6 +1040,11 @@
     ],
     "events": [
       {
+        "name": "forward-click",
+        "type": "from: KunChatForwardFrom, event: MouseEvent",
+        "description": "\"Forwarded from …\" was clicked: open the original message, or the profile."
+      },
+      {
         "name": "link",
         "type": "url: string, event: MouseEvent",
         "description": "A link in the text or the context card was clicked."
@@ -1051,6 +1063,11 @@
         "name": "react",
         "type": "reaction: string | null",
         "description": "A reaction chip was clicked: the key to set, or null to remove the viewer's own. One reaction per person, so setting replaces."
+      },
+      {
+        "name": "reaction-click",
+        "type": "detail: KunChatReactionClickDetail",
+        "description": "A reaction chip was right-clicked or long-pressed: show who reacted. Without a listener the browser's own menu, or the list's, opens."
       },
       {
         "name": "reply-click",
@@ -1214,6 +1231,11 @@
         "description": "Send a new message. The input is cleared and the reply consumed."
       },
       {
+        "name": "send-menu",
+        "type": "event: MouseEvent, anchor: HTMLElement",
+        "description": "The send button was right-clicked or long-pressed while there is something to send: offer other ways of sending it at the button's `event`, `anchor`. The message is not sent."
+      },
+      {
         "name": "typing",
         "type": "",
         "description": "The user is typing: at most once per 5 s, never while editing. Send the typing notification."
@@ -1288,7 +1310,7 @@
         "type": "KunChatKind",
         "required": false,
         "default": "\"direct\"",
-        "description": "A group prefixes the preview with its sender and names who is typing; a direct chat does neither."
+        "description": "A group has an icon before its title, prefixes the preview with its sender and names who is typing; a direct chat does none of these."
       },
       {
         "name": "lastMessage",
@@ -1316,7 +1338,7 @@
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "\"Mark as unread\" was used: a badge with no number."
+        "description": "\"Mark as unread\" was used: a dot where the badge would be."
       },
       {
         "name": "mentionCount",
@@ -1424,6 +1446,11 @@
         "name": "click",
         "type": "event: MouseEvent",
         "description": "The row was activated. With `href` it also navigates."
+      },
+      {
+        "name": "contextmenu",
+        "type": "event: MouseEvent",
+        "description": "Right click, or a long press on a touch screen: open a menu of your own at the event's `clientX` / `clientY`. The browser's menu is suppressed; without a listener it opens as usual."
       }
     ],
     "slots": [
@@ -1609,7 +1636,7 @@
         "name": "actions",
         "type": "((message: KunChatMessage, own: boolean) => KunChatMessageAction[])",
         "required": false,
-        "description": "Which actions the menu offers for a message — permissions are the site's call. `quote` shows only while text of the message is selected, `copy` only for a message with text, and a sticker never offers `edit`, `quote` or `copy`. Default `['reply', 'copy']`."
+        "description": "Which actions the menu offers for a message — permissions are the site's call. `quote` shows only while text of the message is selected, `copy` only for a message with text, and a sticker never offers `edit`, `quote` or `copy`. Swiping and double-clicking to reply follow it: a message whose actions leave out `reply` does neither. Default `['reply', 'copy']`."
       },
       {
         "name": "ariaLabel",
@@ -1617,6 +1644,13 @@
         "required": false,
         "default": "locale chat.messages",
         "description": "Accessible name of the scroll region."
+      },
+      {
+        "name": "doubleClickAction",
+        "type": "KunChatDoubleClickAction",
+        "required": false,
+        "default": "\"reply\"",
+        "description": "What a double click does. `reply` answers on the empty area of a message's row, never when the double click selected text. `react` sets `quickReaction` from anywhere on the message, on a double tap too."
       },
       {
         "name": "groupWindow",
@@ -1682,11 +1716,31 @@
         "description": "The other side's read cursor: own messages at or below it show the double tick, unless they carry their own `status`."
       },
       {
+        "name": "quickReaction",
+        "type": "string",
+        "required": false,
+        "description": "Key of the reaction a double click sets with `doubleClickAction=\"react\"`. Defaults to the first of `reactionOptions`."
+      },
+      {
+        "name": "quickReactions",
+        "type": "number | string[]",
+        "required": false,
+        "default": "7",
+        "description": "The menu's quick row: how many of the first `reactionOptions`, or the keys to show."
+      },
+      {
         "name": "reactionOptions",
         "type": "KunChatReactionOption[]",
         "required": false,
         "default": "[]",
         "description": "The reaction vocabulary: the menu's quick row, and the art on reaction chips."
+      },
+      {
+        "name": "recentReactions",
+        "type": "string[]",
+        "required": false,
+        "default": "[]",
+        "description": "Keys of the viewer's recently used reactions, newest first: the first section of the full picker."
       },
       {
         "name": "resolveMediaUrl",
@@ -1695,11 +1749,38 @@
         "description": "Turns a photo or sticker into a URL, e.g. a smaller preview. Without it the media's own `url` is shown."
       },
       {
+        "name": "seen",
+        "type": "KunChatSeen | null",
+        "required": false,
+        "default": "null",
+        "description": "Who has read the message whose menu is open, as the menu's last row. Fetch it on `menu-open`, with `loading` until it arrives; null or absent hides the row."
+      },
+      {
+        "name": "selected",
+        "type": "number[]",
+        "required": false,
+        "default": "[]",
+        "description": "The seqs of the selected messages, ascending. Kept as it is when `selecting` turns off; clear it yourself."
+      },
+      {
+        "name": "selecting",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "Selection mode: a round checkbox slides in beside every message, a click anywhere on a row toggles it and a mouse drag takes a range. The menu, swiping, links and photos are off meanwhile."
+      },
+      {
+        "name": "senderTags",
+        "type": "Record<string, KunChatSenderTag>",
+        "required": false,
+        "description": "Labels beside the senders' names in a group, by user id. `sender_role` and `sender_tag` on a message win over its sender's entry."
+      },
+      {
         "name": "swipeToReply",
         "type": "boolean",
         "required": false,
         "default": "true",
-        "description": "Swipe a bubble left to reply, on touch screens."
+        "description": "Swipe a message left to reply: with a finger, or with two on a trackpad."
       },
       {
         "name": "timeZone",
@@ -1725,7 +1806,12 @@
       {
         "name": "action",
         "type": "action: string, message: KunChatMessage, detail: { quote?: KunChatReplyQuote; }",
-        "description": "A menu action, or a swipe (`reply`). `detail.quote` is set for `quote`: the selected part of the message. `copy` has already been done."
+        "description": "A menu action, or a swipe or double click (`reply`). `detail.quote` is set for `quote`: the selected part of the message. `copy` has already been done."
+      },
+      {
+        "name": "forward-click",
+        "type": "from: KunChatForwardFrom, event: MouseEvent",
+        "description": "\"Forwarded from …\" was clicked."
       },
       {
         "name": "jump",
@@ -1763,9 +1849,24 @@
         "description": "A mention in a message was clicked."
       },
       {
+        "name": "menu-close",
+        "type": "",
+        "description": "The menu closed."
+      },
+      {
+        "name": "menu-open",
+        "type": "message: KunChatMessage",
+        "description": "The menu opened on a message, e.g. to fetch `seen` for it."
+      },
+      {
         "name": "react",
         "type": "message: KunChatMessage, reaction: string | null",
         "description": "Set the viewer's reaction on a message, or remove it (null)."
+      },
+      {
+        "name": "reaction-click",
+        "type": "message: KunChatMessage, detail: KunChatReactionClickDetail",
+        "description": "A reaction chip was right-clicked or long-pressed: show who reacted. Without a listener the message's menu opens."
       },
       {
         "name": "read",
@@ -1776,6 +1877,15 @@
         "name": "retry",
         "type": "message: KunChatMessage",
         "description": "Resend a failed message."
+      },
+      {
+        "name": "seen-click",
+        "type": "message: KunChatMessage",
+        "description": "The menu's \"read by\" row was chosen."
+      },
+      {
+        "name": "update:selected",
+        "type": "value: number[]"
       },
       {
         "name": "user-click",
@@ -1817,6 +1927,13 @@
         "description": "The actions, in order: built-in keys, or items of your own."
       },
       {
+        "name": "anchor",
+        "type": "HTMLElement | null",
+        "required": false,
+        "default": "null",
+        "description": "The message's element, for a long press: it is lifted over the dimmed page with the reactions above it and the actions below, and `position` is not used."
+      },
+      {
         "name": "currentReaction",
         "type": "string | null",
         "required": false,
@@ -1832,17 +1949,31 @@
       },
       {
         "name": "quickReactions",
-        "type": "number",
+        "type": "number | string[]",
         "required": false,
         "default": "7",
-        "description": "How many reactions the row shows before the expand button."
+        "description": "The reactions before the expand button: how many of the first ones, or their keys."
       },
       {
         "name": "reactions",
         "type": "KunChatReactionOption[]",
         "required": false,
         "default": "[]",
-        "description": "The quick-reaction row on top; empty hides it."
+        "description": "The reactions, floating above the actions; empty hides them."
+      },
+      {
+        "name": "recentReactions",
+        "type": "string[]",
+        "required": false,
+        "default": "[]",
+        "description": "Keys of recently used reactions, newest first: the first section of the full picker."
+      },
+      {
+        "name": "seen",
+        "type": "KunChatSeen | null",
+        "required": false,
+        "default": "null",
+        "description": "Who has read the message, as the last row; null or absent hides it."
       }
     ],
     "events": [
@@ -1855,6 +1986,11 @@
         "name": "react",
         "type": "reaction: string | null",
         "description": "A reaction was chosen: its key, or null when the current one was chosen again."
+      },
+      {
+        "name": "seen-click",
+        "type": "",
+        "description": "The \"read by\" row was chosen: list who has read the message."
       },
       {
         "name": "select",
@@ -1912,7 +2048,7 @@
         "name": "options",
         "type": "KunChatReactionOption[]",
         "required": true,
-        "description": "The reaction vocabulary, as `GET /v2/chat/reactions` serves it."
+        "description": "The reaction vocabulary, as `GET /v2/chat/reactions` serves it. Once an option has a `category`, the picker gains tabs, a search field and a scroller of its own, 22rem tall unless you pass a `style` height, and mounts only the rows near its viewport."
       },
       {
         "name": "ariaLabel",
@@ -1934,6 +2070,13 @@
         "required": false,
         "default": "null",
         "description": "The viewer's current reaction key, or null."
+      },
+      {
+        "name": "recentReactions",
+        "type": "string[]",
+        "required": false,
+        "default": "[]",
+        "description": "Keys of recently used reactions, newest first, as the first section. Only with categories."
       }
     ],
     "events": [
@@ -1994,6 +2137,62 @@
       }
     ],
     "slots": []
+  },
+  "KunChatSelectionBar": {
+    "props": [
+      {
+        "name": "actions",
+        "type": "(KunChatMessageMenuItem | KunChatSelectionActionKey)[]",
+        "required": false,
+        "default": "[\"copy\", \"forward\", \"delete\"]",
+        "description": "The buttons, in order: built-in keys, or items of your own."
+      },
+      {
+        "name": "count",
+        "type": "number",
+        "required": false,
+        "default": "0",
+        "description": "How many messages are selected. At 0 the actions are disabled."
+      },
+      {
+        "name": "placement",
+        "type": "\"top\" | \"bottom\"",
+        "required": false,
+        "default": "\"bottom\"",
+        "description": "The edge the bar slides in from: `bottom` over the composer, `top` over the header."
+      },
+      {
+        "name": "visible",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "Whether the bar is up. While it is, what it covers is inert."
+      }
+    ],
+    "events": [
+      {
+        "name": "action",
+        "type": "key: string",
+        "description": "An action was chosen: a built-in key or one of your own items' keys."
+      },
+      {
+        "name": "close",
+        "type": "",
+        "description": "The × was clicked, or Escape pressed: leave selection mode."
+      }
+    ],
+    "slots": [
+      {
+        "name": "actions",
+        "type": "{ count: number; }",
+        "description": "Replaces the action buttons."
+      },
+      {
+        "name": "default",
+        "type": "any",
+        "description": "What the bar covers while it is up: the composer or the header."
+      }
+    ]
   },
   "KunChatText": {
     "props": [

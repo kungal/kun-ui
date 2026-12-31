@@ -1,6 +1,6 @@
 # KunUI
 
-> Cross-framework component library — 89 Tailwind v4 Vue components, framework-agnostic design tokens + core, with a Nuxt layer. Published on npm under the @kungal scope; the four packages are versioned in lockstep.
+> Cross-framework component library — 90 Tailwind v4 Vue components, framework-agnostic design tokens + core, with a Nuxt layer. Published on npm under the @kungal scope; the four packages are versioned in lockstep.
 
 Packages:
 - @kungal/ui-tokens: Tailwind v4 design tokens (CSS): semantic colors, radius, z-index, animations, dark variant, optional base layer.
@@ -114,6 +114,7 @@ In Nuxt all are auto-imported. In plain Vue import them from @kungal/ui-vue (or 
 - KunChatConversationItem: Conversation-list row: avatar, title, time + status, preview (typing › draft › last message), unread / @ badges, muted, pinned, selected; touch swipe actions.
 - KunChatHeader: Conversation top bar: back (mobile), avatar, title, subtitle that becomes "typing…"; #actions slot.
 - KunChatPinnedBar: Pinned-message bar: newest first, each click emits `jump(seq)` and steps to the next older one.
+- KunChatSelectionBar: Selection-mode bar: count, close, copy / forward / delete or your own actions; slides over the composer or header it wraps.
 - KunChatRequestBar: Message-request bar: accept / delete / block / report, with a per-action loading state.
 - KunChatMessageMenu: Message context menu at a point: quick-reaction row (expands to the full picker) + site-chosen actions (reply, quote, copy, edit, pin, unpin, delete, report, retry, or custom items).
 - KunChatReactionPicker: Reaction vocabulary grid (v-model key | null); animated `image_url` art or native emoji; one reaction per person.

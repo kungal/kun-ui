@@ -70,6 +70,23 @@ export const demoReactions: KunChatReactionOption[] = REACTIONS.map(([key, emoji
   image_url: `https://www.kungal.com/emoji/${key}.webp`,
 }))
 
+// Grouped as a full vocabulary would be. Only some 30 of the 640 reactions a
+// server may offer, without the stills (`still_url`) it would send along.
+const CATEGORIES: Record<string, string[]> = {
+  '笑脸与情绪': ['love', 'thinking', 'mindblown', 'scream', 'cry', 'partyface', 'starstruck', 'angry', 'anxious', 'eyebrow', 'hot', 'sob', 'pouting', 'salute', 'halo', 'sunglasses'],
+  '手势与人物': ['clap', 'pray', 'eyes'],
+  '动物与自然': ['fire', 'voltage', 'newmoon', 'whale', 'moai'],
+  '食物': ['banana', 'hotdog', 'shrimp'],
+  '符号与物品': ['heart', 'party', 'hundred', 'police'],
+}
+export const demoReactionSet: KunChatReactionOption[] = Object.entries(CATEGORIES).flatMap(
+  ([category, keys]) =>
+    keys.flatMap((key) => {
+      const option = demoReactions.find((o) => o.key === key)
+      return option ? [{ ...option, category, keywords: [key] }] : []
+    })
+)
+
 export const demoPhoto = (path: string, width: number, height: number) => ({
   type: 'photo' as const,
   image_hash: path,
@@ -278,16 +295,21 @@ export const makeGroupConversation = () => {
       service_action: { type: 'message_pinned', seq: rules.seq },
     })
   )
-  push(demoMessage('1003', demoTime(1, '19:10'), '来了来了', { reactions: [{ reaction: 'salute', count: 2, reacted: true }] }))
+  push(demoMessage('1003', demoTime(1, '19:10'), '来了来了', { reactions: [{ reaction: 'salute', count: 2, reacted: true, reactors: ['1004', ME] }] }))
   push(demoMessage('1003', demoTime(1, '19:10'), `[@鲲](mention:${ME}) 先问个问题:这周的机翻组进度怎么样了`))
+  push(
+    demoMessage('1002', demoTime(1, '19:11'), '主线是完整的,番外还差两篇,作者说下个月补上', {
+      forward_from: { user_id: '1004', conversation_id: '78', seq: 12, sent_at: demoTime(2, '20:30') },
+    })
+  )
   push(demoMessage('1004', demoTime(1, '19:12'), '第二章校对完了,第三章还在润色'))
   const ask = push(demoMessage('1004', demoTime(1, '19:12'), '有兴趣帮忙校对的私聊我'))
   push(demoMessage('1002', demoTime(0, '08:40'), '我可以帮忙!日语 N2 水平够吗', { reply_to: demoReplyTo(ask) }))
   push(
     demoMessage('1004', demoTime(0, '08:45'), `够的,欢迎~ [@鲲](mention:${ME}) 拉一下校对组`, {
       reactions: [
-        { reaction: 'heart', count: 3, reacted: false },
-        { reaction: 'clap', count: 1, reacted: true },
+        { reaction: 'heart', count: 5, reacted: false },
+        { reaction: 'clap', count: 1, reacted: true, reactors: [ME] },
       ],
     })
   )

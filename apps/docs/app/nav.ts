@@ -98,6 +98,7 @@ const componentCategories: { title: string; slugs: string[] }[] = [
       'chatconversationitem',
       'chatheader',
       'chatpinnedbar',
+      'chatselectionbar',
       'chatrequestbar',
       'chatmessagemenu',
       'chatreactionpicker',

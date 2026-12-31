@@ -272,6 +272,7 @@ const draft = ref(`${'这是一段很长的攻略。'.repeat(398)}**结尾**`)
 | `remove-attachment` | `key: string` | The × of an attachment was clicked. |
 | `retry-attachment` | `key: string` | A failed attachment (`error`) was clicked: upload it again. |
 | `send` | `message: KunChatFormattedText` | Send a new message. The input is cleared and the reply consumed. |
+| `send-menu` | `event: MouseEvent, anchor: HTMLElement` | The send button was right-clicked or long-pressed while there is something to send: offer other ways of sending it at the button's `event`, `anchor`. The message is not sent. |
 | `typing` | — | The user is typing: at most once per 5 s, never while editing. Send the typing notification. |
 | `update:editing` | `value: KunChatMessage \| null` |  |
 | `update:modelValue` | `value: string` |  |

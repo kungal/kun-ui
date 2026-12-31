@@ -291,7 +291,8 @@ const withContext = demoMessage('1002', demoTime(0, '21:16'), '这个补丁的�
 | `reactionOptions` | `KunChatReactionOption[]` | `[]` | The reaction vocabulary, to draw each reaction key. |
 | `resolveMediaUrl` | `KunChatMediaUrlResolver` | — | Turns a photo or sticker into a URL, e.g. a smaller preview. Without it the media's own `url` is shown. |
 | `resolveMessage` | `((seq: number) => KunChatMessage)` | — | Finds a loaded message by seq — the text a "pinned a message" service line quotes, and what a reply preview shows when the server left the text out (`reply_to.omitted`). |
-| `showSender` | `boolean` | `false` | Show the sender's name on top: group chats, first of a run. |
+| `senderTag` | `KunChatSenderTag \| null` | `null` | The label at the right end of the sender's name line, e.g. their group tag. `sender_role` and `sender_tag` on the message itself win over it. |
+| `showSender` | `boolean` | `false` | Show the sender's name on top: group chats, first of a run. Each sender keeps one colour, picked from the semantic ones by their id. |
 | `status` | `KunChatSendStatus` | — | Delivery state of an own message. The clock / tick / double tick at the bottom corner; `failed` is a button that emits `retry`. |
 | `timeZone` | `string` | — | IANA zone for the timestamp. Pass it when server-rendering, or the server's zone and the reader's disagree and hydration mismatches. |
 | `users` | `KunChatUser[]` | `[]` | Users the message refers to — its sender, a reply's sender, a service message's actors. A missing or `deleted` user shows as deleted. |
@@ -300,10 +301,12 @@ const withContext = demoMessage('1002', demoTime(0, '21:16'), '这个补丁的�
 
 | 事件 | 回调参数 | 说明 |
 | --- | --- | --- |
+| `forward-click` | `from: KunChatForwardFrom, event: MouseEvent` | "Forwarded from …" was clicked: open the original message, or the profile. |
 | `link` | `url: string, event: MouseEvent` | A link in the text or the context card was clicked. |
 | `mention` | `userId: string, event: MouseEvent` | A mention in the text was clicked. |
 | `photo-click` | `index: number` | A photo was clicked (index into the album). Fires with `lightbox` on as well. |
 | `react` | `reaction: string \| null` | A reaction chip was clicked: the key to set, or null to remove the viewer's own. One reaction per person, so setting replaces. |
+| `reaction-click` | `detail: KunChatReactionClickDetail` | A reaction chip was right-clicked or long-pressed: show who reacted. Without a listener the browser's own menu, or the list's, opens. |
 | `reply-click` | `seq: number` | The reply preview was clicked: jump to the replied-to message. |
 | `retry` | — | The failed-status button was clicked. |
 | `user-click` | `userId: string, event: MouseEvent` | The sender's name was clicked. It links to the profile unless you call `event.preventDefault()`. |

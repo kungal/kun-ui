@@ -71,6 +71,10 @@ export const WEB_ONLY_PROPS = {
       'A CSS length string for the list pane; the capability crosses as a plain double in the Flutter layout.',
   },
   KunChatMessageList: { timeZone: SSR_TIME_ZONE },
+  KunChatMessageMenu: {
+    anchor:
+      'A DOM element to copy over the dimmed page. Lifting the long-pressed message crosses; the port draws the message’s own widget at its global Rect in the overlay.',
+  },
   KunButton: {
     href: LINK_MODE,
     rel: '<a> rel attribute — link mode only.',

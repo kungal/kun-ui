@@ -72,6 +72,7 @@ export const pageMeta: Record<string, PageMeta> = {
   '/components/chatconversationitem': { title: 'ChatConversationItem', cn: '对话列表项', description: '对话列表的一行:头像、标题、时间与发送状态,预览行依次显示「正在输入…」、草稿或最后一条消息;未读角标(静音置灰)、@ 角标、置顶标记、选中态;触屏左右滑出站点给的操作。' },
   '/components/chatpinnedbar': { title: 'ChatPinnedBar', cn: '置顶条', description: '会话顶部的置顶消息条:多条时从最新的开始,点击跳到当前这条并切到上一条,左侧分段指示位置。' },
   '/components/chatrequestbar': { title: 'ChatRequestBar', cn: '消息请求栏', description: '陌生人对话顶部的操作栏:接受、删除、拉黑、举报,进行中的操作显示加载态。' },
+  '/components/chatselectionbar': { title: 'ChatSelectionBar', cn: '多选操作栏', description: '消息多选时的操作栏:已选数量、关闭、复制 / 转发 / 删除或自己的操作,从边缘滑上来盖住它包着的输入区或会话头部,下面的草稿保持原样。' },
   '/components/chattyping': { title: 'ChatTyping', cn: '正在输入', description: '三点动画 +「某某 正在输入…」:站点把收到的 typing 事件原样交进来,组件负责 6 秒过期与多人合并,尊重 prefers-reduced-motion。' },
   '/components/chatheader': { title: 'ChatHeader', cn: '会话头部', description: '会话顶部栏:单栏时的返回按钮、头像、标题,第二行在有人输入时变成「正在输入…」,右侧放操作按钮。' },
   '/components/chatlayout': { title: 'ChatLayout', cn: '聊天外壳', description: '响应式聊天外壳:布局自身宽 48rem 以上对话列表与会话两栏并排,更窄时一次一栏,用 showConversation 切换;列表栏可设 resizable 拖动;纯 CSS 容器查询,SSR 不猜屏幕。' },
