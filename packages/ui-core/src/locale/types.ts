@@ -33,7 +33,8 @@ export interface KunMessages {
   /** The KunChat* components. `senderPrefix` takes `{name}` and includes its
    *  punctuation, as does `draft`; `album`, `scrollToBottomUnread`,
    *  `jumpToMention`, `unreadCount` and `members` take `{count}`; `photoFrom` takes `{name}`; `openLink` takes
-   *  `{url}`; `reactionCount` takes `{label}` and `{count}`. */
+   *  `{url}`; `reactionCount` takes `{label}` and `{count}`; `forwardedFrom`
+   *  takes `{name}`. */
   chat: {
     deletedUser: string
     you: string
@@ -66,6 +67,13 @@ export interface KunMessages {
     reactionCount: string
     back: string
     members: string
+    group: string
+    markedUnread: string
+    forwardedFrom: string
+    forwarded: string
+    expires: string
+    roleOwner: string
+    roleAdmin: string
   }
   /** `replyTo` and `quoteFrom` take `{name}`; `remaining` and `overLimit`
    *  take `{count}`. */
@@ -86,6 +94,7 @@ export interface KunMessages {
     dropHint: string
     mentions: string
   }
+  /** `replies` and `seen` take `{count}`. */
   chatMenu: {
     label: string
     reply: string
@@ -100,9 +109,25 @@ export interface KunMessages {
     retry: string
     moreReactions: string
     fewerReactions: string
+    replies: string
+    viewReplies: string
+    copyLink: string
+    forward: string
+    select: string
+    seen: string
+    seenNone: string
+    seenLoading: string
   }
   /** `indexed` takes `{index}`, 1-based. */
   chatPinned: { label: string; indexed: string; unpin: string }
+  /** The reaction picker, once its options have categories. */
+  chatReactions: {
+    search: string
+    recent: string
+    other: string
+    categories: string
+    empty: string
+  }
   /** `description` takes `{name}`. */
   chatRequest: {
     title: string
@@ -112,6 +137,8 @@ export interface KunMessages {
     block: string
     report: string
   }
+  /** `count` takes `{count}`. */
+  chatSelection: { label: string; count: string; cancel: string }
   /** Service messages. Every key takes `{actor}`; `membersAdded` also takes
    *  `{users}` (a locale-joined list), `memberRemoved` `{user}`,
    *  `groupCreatedTitled` and `titleChanged` `{title}`, `messagePinned`

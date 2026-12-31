@@ -145,6 +145,13 @@ class KunChatStrings {
     required String reactionCount,
     required this.back,
     required String members,
+    required this.group,
+    required this.markedUnread,
+    required String forwardedFrom,
+    required this.forwarded,
+    required this.expires,
+    required this.roleOwner,
+    required this.roleAdmin,
   })  : _senderPrefix = senderPrefix,
         _album = album,
         _scrollToBottomUnread = scrollToBottomUnread,
@@ -153,7 +160,8 @@ class KunChatStrings {
         _photoFrom = photoFrom,
         _openLink = openLink,
         _reactionCount = reactionCount,
-        _members = members;
+        _members = members,
+        _forwardedFrom = forwardedFrom;
 
   /// `en`: Deleted account
   final String deletedUser;
@@ -221,6 +229,24 @@ class KunChatStrings {
   /// `en`: Back
   final String back;
 
+  /// `en`: Group
+  final String group;
+
+  /// `en`: Marked as unread
+  final String markedUnread;
+
+  /// `en`: Forwarded message
+  final String forwarded;
+
+  /// `en`: Deletes itself
+  final String expires;
+
+  /// `en`: owner
+  final String roleOwner;
+
+  /// `en`: admin
+  final String roleAdmin;
+
   final String _senderPrefix;
 
   final String _album;
@@ -238,6 +264,8 @@ class KunChatStrings {
   final String _reactionCount;
 
   final String _members;
+
+  final String _forwardedFrom;
 
   /// `en`: {name}:
   String senderPrefix({required Object name}) =>
@@ -276,6 +304,10 @@ class KunChatStrings {
   /// `en`: {count} members
   String members({required Object count}) =>
       _members.replaceAll('{count}', '$count');
+
+  /// `en`: Forwarded from {name}
+  String forwardedFrom({required Object name}) =>
+      _forwardedFrom.replaceAll('{name}', '$name');
 }
 
 /// Strings for `KunChatComposer`.
@@ -375,7 +407,16 @@ class KunChatMenuStrings {
     required this.retry,
     required this.moreReactions,
     required this.fewerReactions,
-  });
+    required String replies,
+    required this.viewReplies,
+    required this.copyLink,
+    required this.forward,
+    required this.select,
+    required String seen,
+    required this.seenNone,
+    required this.seenLoading,
+  })  : _replies = replies,
+        _seen = seen;
 
   /// `en`: Message actions
   final String label;
@@ -415,6 +456,35 @@ class KunChatMenuStrings {
 
   /// `en`: Fewer reactions
   final String fewerReactions;
+
+  /// `en`: View replies
+  final String viewReplies;
+
+  /// `en`: Copy message link
+  final String copyLink;
+
+  /// `en`: Forward
+  final String forward;
+
+  /// `en`: Select
+  final String select;
+
+  /// `en`: Nobody has seen it yet
+  final String seenNone;
+
+  /// `en`: Loading who has seen it
+  final String seenLoading;
+
+  final String _replies;
+
+  final String _seen;
+
+  /// `en`: View replies ({count})
+  String replies({required Object count}) =>
+      _replies.replaceAll('{count}', '$count');
+
+  /// `en`: Seen by {count}
+  String seen({required Object count}) => _seen.replaceAll('{count}', '$count');
 }
 
 /// Strings for `KunChatPinned`.
@@ -436,6 +506,32 @@ class KunChatPinnedStrings {
   /// `en`: Pinned message #{index}
   String indexed({required Object index}) =>
       _indexed.replaceAll('{index}', '$index');
+}
+
+/// Strings for `KunChatReactions`.
+class KunChatReactionsStrings {
+  const KunChatReactionsStrings({
+    required this.search,
+    required this.recent,
+    required this.other,
+    required this.categories,
+    required this.empty,
+  });
+
+  /// `en`: Search reactions
+  final String search;
+
+  /// `en`: Recently used
+  final String recent;
+
+  /// `en`: Other
+  final String other;
+
+  /// `en`: Reaction categories
+  final String categories;
+
+  /// `en`: No reactions found
+  final String empty;
 }
 
 /// Strings for `KunChatRequest`.
@@ -469,6 +565,27 @@ class KunChatRequestStrings {
   /// `en`: {name} wants to message you. Until you accept, they can't see whether you've read it.
   String description({required Object name}) =>
       _description.replaceAll('{name}', '$name');
+}
+
+/// Strings for `KunChatSelection`.
+class KunChatSelectionStrings {
+  const KunChatSelectionStrings({
+    required this.label,
+    required String count,
+    required this.cancel,
+  }) : _count = count;
+
+  /// `en`: Selected messages
+  final String label;
+
+  /// `en`: Cancel selection
+  final String cancel;
+
+  final String _count;
+
+  /// `en`: {count} selected
+  String count({required Object count}) =>
+      _count.replaceAll('{count}', '$count');
 }
 
 /// Strings for `KunChatService`.
@@ -1358,7 +1475,9 @@ class KunMessages {
     required this.chatComposer,
     required this.chatMenu,
     required this.chatPinned,
+    required this.chatReactions,
     required this.chatRequest,
+    required this.chatSelection,
     required this.chatService,
     required this.chatStatus,
     required this.chatTyping,
@@ -1418,7 +1537,11 @@ class KunMessages {
 
   final KunChatPinnedStrings chatPinned;
 
+  final KunChatReactionsStrings chatReactions;
+
   final KunChatRequestStrings chatRequest;
+
+  final KunChatSelectionStrings chatSelection;
 
   final KunChatServiceStrings chatService;
 
@@ -1543,6 +1666,13 @@ class KunMessages {
       reactionCount: '{label}，{count} 人',
       back: '返回',
       members: '{count} 位成员',
+      group: '群组',
+      markedUnread: '已标为未读',
+      forwardedFrom: '转发自 {name}',
+      forwarded: '转发的消息',
+      expires: '会自动删除',
+      roleOwner: '群主',
+      roleAdmin: '管理员',
     ),
     chatComposer: KunChatComposerStrings(
       placeholder: '发消息…',
@@ -1575,11 +1705,26 @@ class KunMessages {
       retry: '重新发送',
       moreReactions: '更多回应',
       fewerReactions: '收起回应',
+      replies: '查看 {count} 条回复',
+      viewReplies: '查看回复',
+      copyLink: '复制消息链接',
+      forward: '转发',
+      select: '选择',
+      seen: '{count} 人已读',
+      seenNone: '还没有人读',
+      seenLoading: '正在加载已读情况',
     ),
     chatPinned: KunChatPinnedStrings(
       label: '置顶消息',
       indexed: '置顶消息 #{index}',
       unpin: '取消置顶',
+    ),
+    chatReactions: KunChatReactionsStrings(
+      search: '搜索表情',
+      recent: '最近使用',
+      other: '其他',
+      categories: '表情分类',
+      empty: '没有找到表情',
     ),
     chatRequest: KunChatRequestStrings(
       title: '消息请求',
@@ -1588,6 +1733,11 @@ class KunMessages {
       delete: '删除',
       block: '拉黑',
       report: '举报',
+    ),
+    chatSelection: KunChatSelectionStrings(
+      label: '已选消息',
+      count: '已选择 {count} 条',
+      cancel: '取消选择',
     ),
     chatService: KunChatServiceStrings(
       groupCreated: '{actor} 创建了群组',
@@ -1851,6 +2001,13 @@ class KunMessages {
       reactionCount: '{label}, {count}',
       back: 'Back',
       members: '{count} members',
+      group: 'Group',
+      markedUnread: 'Marked as unread',
+      forwardedFrom: 'Forwarded from {name}',
+      forwarded: 'Forwarded message',
+      expires: 'Deletes itself',
+      roleOwner: 'owner',
+      roleAdmin: 'admin',
     ),
     chatComposer: KunChatComposerStrings(
       placeholder: 'Message…',
@@ -1883,11 +2040,26 @@ class KunMessages {
       retry: 'Resend',
       moreReactions: 'More reactions',
       fewerReactions: 'Fewer reactions',
+      replies: 'View replies ({count})',
+      viewReplies: 'View replies',
+      copyLink: 'Copy message link',
+      forward: 'Forward',
+      select: 'Select',
+      seen: 'Seen by {count}',
+      seenNone: 'Nobody has seen it yet',
+      seenLoading: 'Loading who has seen it',
     ),
     chatPinned: KunChatPinnedStrings(
       label: 'Pinned message',
       indexed: 'Pinned message #{index}',
       unpin: 'Unpin',
+    ),
+    chatReactions: KunChatReactionsStrings(
+      search: 'Search reactions',
+      recent: 'Recently used',
+      other: 'Other',
+      categories: 'Reaction categories',
+      empty: 'No reactions found',
     ),
     chatRequest: KunChatRequestStrings(
       title: 'Message request',
@@ -1897,6 +2069,11 @@ class KunMessages {
       delete: 'Delete',
       block: 'Block',
       report: 'Report',
+    ),
+    chatSelection: KunChatSelectionStrings(
+      label: 'Selected messages',
+      count: '{count} selected',
+      cancel: 'Cancel selection',
     ),
     chatService: KunChatServiceStrings(
       groupCreated: '{actor} created the group',

@@ -12,6 +12,8 @@ export type {
   KunChatContext,
   KunChatReaction,
   KunChatReactionOption,
+  KunChatMemberRole,
+  KunChatForwardFrom,
   KunChatSendStatus,
   KunChatMessage,
   KunChatFormattedText,
@@ -61,3 +63,13 @@ export {
   type KunChatDaySection,
   type KunChatGroupOptions,
 } from './grouping.ts'
+export { kunChatUserColor, KUN_CHAT_USER_COLORS } from './userColor.ts'
+export {
+  layoutKunChatReactions,
+  searchKunChatReactions,
+  type KunChatReactionCell,
+  type KunChatReactionRow,
+  type KunChatReactionSection,
+  type KunChatReactionLayout,
+  type KunChatReactionLayoutOptions,
+} from './reactions.ts'

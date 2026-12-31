@@ -122,11 +122,15 @@ export interface KunChatContext {
 }
 
 export interface KunChatReaction {
-  /** A key from the reaction vocabulary, never an emoji character. */
+  /** A key from the reaction vocabulary, or, outside of it, the emoji
+   *  character itself, e.g. `🤣`: a key no option has is drawn as text. */
   reaction: string
   count: number
   /** Whether the viewer is one of `count`. */
   reacted: boolean
+  /** Who reacted, first to last, while they are at most three; empty when
+   *  more. A chip then shows their avatars instead of the number. */
+  reactors?: string[]
 }
 
 /** One entry of the reaction vocabulary served by `GET /v2/chat/reactions`. */
@@ -138,6 +142,27 @@ export interface KunChatReactionOption {
   label: string
   /** Animated image to draw instead of the emoji. */
   image_url?: string | null
+  /** A still, much lighter image, shown until the animated one is wanted:
+   *  under the pointer, on focus, or once the reaction is picked. */
+  still_url?: string | null
+  /** Section of the reaction picker. Options without one share the last. */
+  category?: string
+  /** More words the picker's search finds it by. */
+  keywords?: string[]
+}
+
+/** A member's standing in a group. */
+export type KunChatMemberRole = 'owner' | 'admin' | 'member'
+
+/** Where a forwarded message came from. `conversation_id` and `seq` are null
+ *  when the viewer may not open the original. */
+export interface KunChatForwardFrom {
+  user_id: string | null
+  /** Shown as it is; without it the name comes from `users`. */
+  name?: string | null
+  conversation_id: string | null
+  seq: number | null
+  sent_at?: string
 }
 
 /** Client-side delivery state of a message the viewer sent. */
@@ -160,7 +185,17 @@ export interface KunChatMessage {
   reply_quote: KunChatReplyQuote | null
   service_action: KunChatServiceAction | null
   context: KunChatContext | null
+  /** Set on a forwarded message: who it is from. */
+  forward_from?: KunChatForwardFrom | null
+  /** Groups: the sender's role now; null once they have left. */
+  sender_role?: KunChatMemberRole | null
+  /** Groups: the tag shown beside the sender's name. */
+  sender_tag?: string | null
   reactions: KunChatReaction[]
+  /** How many messages reply to this one. */
+  reply_count?: number
+  /** When the message deletes itself; null when it does not. */
+  expires_at?: string | null
   silent: boolean
   pinned_at: string | null
   edited_at: string | null

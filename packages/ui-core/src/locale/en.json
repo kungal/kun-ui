@@ -60,7 +60,14 @@
       "reactions": "Reactions",
       "reactionCount": "{label}, {count}",
       "back": "Back",
-      "members": "{count} members"
+      "members": "{count} members",
+      "group": "Group",
+      "markedUnread": "Marked as unread",
+      "forwardedFrom": "Forwarded from {name}",
+      "forwarded": "Forwarded message",
+      "expires": "Deletes itself",
+      "roleOwner": "owner",
+      "roleAdmin": "admin"
     },
     "chatComposer": {
       "placeholder": "Message…",
@@ -92,12 +99,27 @@
       "report": "Report",
       "retry": "Resend",
       "moreReactions": "More reactions",
-      "fewerReactions": "Fewer reactions"
+      "fewerReactions": "Fewer reactions",
+      "replies": "View replies ({count})",
+      "viewReplies": "View replies",
+      "copyLink": "Copy message link",
+      "forward": "Forward",
+      "select": "Select",
+      "seen": "Seen by {count}",
+      "seenNone": "Nobody has seen it yet",
+      "seenLoading": "Loading who has seen it"
     },
     "chatPinned": {
       "label": "Pinned message",
       "indexed": "Pinned message #{index}",
       "unpin": "Unpin"
+    },
+    "chatReactions": {
+      "search": "Search reactions",
+      "recent": "Recently used",
+      "other": "Other",
+      "categories": "Reaction categories",
+      "empty": "No reactions found"
     },
     "chatRequest": {
       "title": "Message request",
@@ -106,6 +128,11 @@
       "delete": "Delete",
       "block": "Block",
       "report": "Report"
+    },
+    "chatSelection": {
+      "label": "Selected messages",
+      "count": "{count} selected",
+      "cancel": "Cancel selection"
     },
     "chatService": {
       "groupCreated": "{actor} created the group",
