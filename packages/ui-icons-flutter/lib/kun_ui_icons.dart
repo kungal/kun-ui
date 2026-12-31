@@ -428,6 +428,13 @@ abstract final class KunIcons {
     fontPackage: _package,
   );
 
+  /// lucide: chart-column
+  static const IconData chartColumn = IconData(
+    0xE03B,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
+
   /// lucide: heart, filled — the web's `fill-current` on it.
   static const IconData heartFilled = IconData(
     0xE01F,

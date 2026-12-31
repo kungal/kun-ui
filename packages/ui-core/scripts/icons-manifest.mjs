@@ -16,7 +16,7 @@ export const WANT = {
     'clock', 'check-check', 'circle-alert', 'reply', 'quote', 'pencil', 'pin',
     'pin-off', 'trash-2', 'flag', 'ban', 'paperclip', 'send-horizontal',
     'smile-plus', 'image', 'sticker', 'at-sign', 'bell', 'bell-off', 'archive', 'mail',
-    'mail-open', 'users', 'link-2', 'forward', 'message-square-reply', 'timer',
+    'mail-open', 'users', 'link-2', 'forward', 'message-square-reply', 'timer', 'chart-column',
   ],
   'svg-spinners': ['90-ring-with-bg'],
 }

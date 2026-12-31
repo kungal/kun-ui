@@ -314,6 +314,8 @@ export type {
   KunChatReactionOption,
   KunChatMemberRole,
   KunChatForwardFrom,
+  KunChatPoll,
+  KunChatPollOption,
   KunChatSendStatus,
   KunChatUser,
   KunChatTypingEvent,

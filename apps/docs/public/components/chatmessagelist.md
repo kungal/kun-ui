@@ -340,6 +340,7 @@ const load = async (count: number) => {
 | `mention` | `userId: string, event: MouseEvent` | A mention in a message was clicked. |
 | `menu-close` | — | The menu closed. |
 | `menu-open` | `message: KunChatMessage` | The menu opened on a message, e.g. to fetch `seen` for it. |
+| `poll-voters` | `message: KunChatMessage, optionId: number` | A result was clicked in a poll that is not anonymous: show who chose it. |
 | `react` | `message: KunChatMessage, reaction: string \| null` | Set the viewer's reaction on a message, or remove it (null). |
 | `reaction-click` | `message: KunChatMessage, detail: KunChatReactionClickDetail` | A reaction chip was right-clicked or long-pressed: show who reacted. Without a listener the message's menu opens. |
 | `read` | `seq: number` | Others' messages up to this seq have been on screen while the page was visible: mark them read. Only ever increases. |
@@ -347,6 +348,7 @@ const load = async (count: number) => {
 | `seen-click` | `message: KunChatMessage` | The menu's "read by" row was chosen. |
 | `update:selected` | `value: number[]` |  |
 | `user-click` | `userId: string, event: MouseEvent` | A sender's avatar or name was clicked. |
+| `vote` | `message: KunChatMessage, optionIds: number[]` | An answer to a poll: the chosen option ids, empty to take it back. Show it by updating `message.poll`. |
 
 ## Slots
 

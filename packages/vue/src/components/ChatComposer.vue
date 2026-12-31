@@ -512,6 +512,7 @@ defineExpose({
             <div class="border-primary min-w-0 flex-1 border-l-2 pl-2">
               <div class="text-primary-text truncate text-sm font-semibold">{{ bar.title }}</div>
               <div class="text-default-600 truncate text-sm [:where(&)_*]:text-inherit">
+                <KunIcon v-if="bar.message.poll" name="lucide:chart-column" class="mr-1 text-xs" />
                 <KunChatText
                   v-if="quote && !editing ? quote.text : bar.message.text"
                   :text="quote && !editing ? quote.text : bar.message.text"

@@ -13,6 +13,7 @@ The KunChat components move and answer the way Telegram does. Nothing is require
 - `selecting` and `v-model:selected`: a selection mode with round checkboxes, whole-row toggling and range selection by dragging. The new `KunChatSelectionBar` slides over the composer or the header it wraps.
 - In a group, senders' names take a colour from their id, and `senderTags` (or a message's own `sender_role` / `sender_tag`) puts a label beside the name.
 - A message with `forward_from` shows whom it is from and emits `forward-click`.
+- A message with `poll` is a poll: circles, or checkboxes and a button when several answers are allowed, then percentages and bars that grow in. It emits `vote` (an empty list takes the answer back) and, unless the poll is anonymous, `poll-voters`. A group push always carries an empty `chosen`: keep the one you know. Preview lines mark a poll with a chart icon.
 - A message with `expires_at` carries a small timer beside its time.
 - The clock and ticks of an own message are drawn from one to the next in a box of fixed size, so the time beside them no longer shifts.
 

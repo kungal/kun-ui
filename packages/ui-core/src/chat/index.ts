@@ -14,6 +14,8 @@ export type {
   KunChatReactionOption,
   KunChatMemberRole,
   KunChatForwardFrom,
+  KunChatPoll,
+  KunChatPollOption,
   KunChatSendStatus,
   KunChatMessage,
   KunChatFormattedText,

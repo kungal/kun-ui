@@ -117,6 +117,11 @@ const emit = defineEmits<{
   /** A reaction chip was right-clicked or long-pressed: show who reacted.
    *  Without a listener the message's menu opens. */
   'reaction-click': [message: KunChatMessage, detail: KunChatReactionClickDetail]
+  /** An answer to a poll: the chosen option ids, empty to take it back. Show
+   *  it by updating `message.poll`. */
+  vote: [message: KunChatMessage, optionIds: number[]]
+  /** A result was clicked in a poll that is not anonymous: show who chose it. */
+  'poll-voters': [message: KunChatMessage, optionId: number]
   /** "Forwarded from …" was clicked. */
   'forward-click': [from: KunChatForwardFrom, event: MouseEvent]
   /** The menu opened on a message, e.g. to fetch `seen` for it. */
@@ -1074,6 +1079,8 @@ defineExpose({
                   :time-zone="timeZone"
                   :lightbox="false"
                   :onReactionClick="inspectListener(row.message)"
+                  @vote="(m, ids) => emit('vote', m, ids)"
+                  @poll-voters="(m, id) => emit('poll-voters', m, id)"
                   @forward-click="(from, e) => emit('forward-click', from, e)"
                   @reply-click="onReplyClick"
                   @react="(r) => emit('react', row.message, r)"

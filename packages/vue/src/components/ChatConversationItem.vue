@@ -354,6 +354,7 @@ const onAction = (action: KunChatSwipeAction) => {
                     {{ t('chat.senderPrefix', { name: lastMessageSender }) }}
                   </span>
                   <KunIcon v-if="lastMessage.media" :name="kunChatMediaIcon(lastMessage.media)" class="mr-0.5 inline align-[-2px] text-xs" />
+                  <KunIcon v-if="lastMessage.poll" name="lucide:chart-column" class="mr-0.5 inline align-[-2px] text-xs" />
                   <KunChatText
                     v-if="lastMessage.text"
                     :text="lastMessage.text"

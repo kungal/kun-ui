@@ -114,6 +114,19 @@
       "indexed": "Pinned message #{index}",
       "unpin": "Unpin"
     },
+    "chatPoll": {
+      "label": "Poll",
+      "anonymous": "Anonymous poll",
+      "public": "Public poll",
+      "multiple": "Multiple answers",
+      "closed": "Closed",
+      "voters": "Voters: {count}",
+      "noVoters": "No votes yet",
+      "vote": "Vote",
+      "retract": "Retract vote",
+      "result": "{text}, {percent}%, votes: {count}",
+      "chosen": "Your choice"
+    },
     "chatReactions": {
       "search": "Search reactions",
       "recent": "Recently used",

@@ -151,6 +151,28 @@ export interface KunChatReactionOption {
   keywords?: string[]
 }
 
+export interface KunChatPollOption {
+  id: number
+  text: string
+  votes: number
+}
+
+/** A poll hanging on a message whose `text` is the question. */
+export interface KunChatPoll {
+  options: KunChatPollOption[]
+  /** People who answered; with `multiple`, fewer than the votes. */
+  total_voters: number
+  /** More than one option can be chosen. */
+  multiple: boolean
+  /** Nobody can see who chose what. */
+  anonymous: boolean
+  closes_at: string | null
+  closed: boolean
+  /** Ids of the options the viewer chose. Always empty in a group push, which
+   *  goes to everybody: keep the ones already known. */
+  chosen: number[]
+}
+
 /** A member's standing in a group. */
 export type KunChatMemberRole = 'owner' | 'admin' | 'member'
 
@@ -192,6 +214,8 @@ export interface KunChatMessage {
   /** Groups: the tag shown beside the sender's name. */
   sender_tag?: string | null
   reactions: KunChatReaction[]
+  /** Set on a poll; `text` is its question. */
+  poll?: KunChatPoll | null
   /** How many messages reply to this one. */
   reply_count?: number
   /** When the message deletes itself; null when it does not. */

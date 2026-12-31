@@ -120,6 +120,21 @@ export interface KunMessages {
   }
   /** `indexed` takes `{index}`, 1-based. */
   chatPinned: { label: string; indexed: string; unpin: string }
+  /** `voters` takes `{count}`; `result` takes `{text}`, `{percent}` and
+   *  `{count}`. */
+  chatPoll: {
+    label: string
+    anonymous: string
+    public: string
+    multiple: string
+    closed: string
+    voters: string
+    noVoters: string
+    vote: string
+    retract: string
+    result: string
+    chosen: string
+  }
   /** The reaction picker, once its options have categories. */
   chatReactions: {
     search: string

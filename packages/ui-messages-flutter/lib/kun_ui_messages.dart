@@ -508,6 +508,66 @@ class KunChatPinnedStrings {
       _indexed.replaceAll('{index}', '$index');
 }
 
+/// Strings for `KunChatPoll`.
+class KunChatPollStrings {
+  const KunChatPollStrings({
+    required this.label,
+    required this.anonymous,
+    required this.public,
+    required this.multiple,
+    required this.closed,
+    required String voters,
+    required this.noVoters,
+    required this.vote,
+    required this.retract,
+    required String result,
+    required this.chosen,
+  })  : _voters = voters,
+        _result = result;
+
+  /// `en`: Poll
+  final String label;
+
+  /// `en`: Anonymous poll
+  final String anonymous;
+
+  /// `en`: Public poll
+  final String public;
+
+  /// `en`: Multiple answers
+  final String multiple;
+
+  /// `en`: Closed
+  final String closed;
+
+  /// `en`: No votes yet
+  final String noVoters;
+
+  /// `en`: Vote
+  final String vote;
+
+  /// `en`: Retract vote
+  final String retract;
+
+  /// `en`: Your choice
+  final String chosen;
+
+  final String _voters;
+
+  final String _result;
+
+  /// `en`: Voters: {count}
+  String voters({required Object count}) =>
+      _voters.replaceAll('{count}', '$count');
+
+  /// `en`: {text}, {percent}%, votes: {count}
+  String result({required Object text, required Object percent, required Object count}) =>
+      _result
+          .replaceAll('{text}', '$text')
+          .replaceAll('{percent}', '$percent')
+          .replaceAll('{count}', '$count');
+}
+
 /// Strings for `KunChatReactions`.
 class KunChatReactionsStrings {
   const KunChatReactionsStrings({
@@ -1475,6 +1535,7 @@ class KunMessages {
     required this.chatComposer,
     required this.chatMenu,
     required this.chatPinned,
+    required this.chatPoll,
     required this.chatReactions,
     required this.chatRequest,
     required this.chatSelection,
@@ -1536,6 +1597,8 @@ class KunMessages {
   final KunChatMenuStrings chatMenu;
 
   final KunChatPinnedStrings chatPinned;
+
+  final KunChatPollStrings chatPoll;
 
   final KunChatReactionsStrings chatReactions;
 
@@ -1718,6 +1781,19 @@ class KunMessages {
       label: '置顶消息',
       indexed: '置顶消息 #{index}',
       unpin: '取消置顶',
+    ),
+    chatPoll: KunChatPollStrings(
+      label: '投票',
+      anonymous: '匿名投票',
+      public: '公开投票',
+      multiple: '多选',
+      closed: '已结束',
+      voters: '{count} 人已投票',
+      noVoters: '还没有人投票',
+      vote: '投票',
+      retract: '撤回投票',
+      result: '{text}，{percent}%，{count} 票',
+      chosen: '你选了这一项',
     ),
     chatReactions: KunChatReactionsStrings(
       search: '搜索表情',
@@ -2053,6 +2129,19 @@ class KunMessages {
       label: 'Pinned message',
       indexed: 'Pinned message #{index}',
       unpin: 'Unpin',
+    ),
+    chatPoll: KunChatPollStrings(
+      label: 'Poll',
+      anonymous: 'Anonymous poll',
+      public: 'Public poll',
+      multiple: 'Multiple answers',
+      closed: 'Closed',
+      voters: 'Voters: {count}',
+      noVoters: 'No votes yet',
+      vote: 'Vote',
+      retract: 'Retract vote',
+      result: '{text}, {percent}%, votes: {count}',
+      chosen: 'Your choice',
     ),
     chatReactions: KunChatReactionsStrings(
       search: 'Search reactions',

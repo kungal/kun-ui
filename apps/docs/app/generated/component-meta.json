@@ -1060,6 +1060,11 @@
         "description": "A photo was clicked (index into the album). Fires with `lightbox` on as well."
       },
       {
+        "name": "poll-voters",
+        "type": "message: KunChatMessage, optionId: number",
+        "description": "A result was clicked in a poll that is not anonymous: show who chose it."
+      },
+      {
         "name": "react",
         "type": "reaction: string | null",
         "description": "A reaction chip was clicked: the key to set, or null to remove the viewer's own. One reaction per person, so setting replaces."
@@ -1083,6 +1088,11 @@
         "name": "user-click",
         "type": "userId: string, event: MouseEvent",
         "description": "The sender's name was clicked. It links to the profile unless you call `event.preventDefault()`."
+      },
+      {
+        "name": "vote",
+        "type": "message: KunChatMessage, optionIds: number[]",
+        "description": "An answer to a poll: the chosen option ids, empty to take it back."
       }
     ],
     "slots": []
@@ -1859,6 +1869,11 @@
         "description": "The menu opened on a message, e.g. to fetch `seen` for it."
       },
       {
+        "name": "poll-voters",
+        "type": "message: KunChatMessage, optionId: number",
+        "description": "A result was clicked in a poll that is not anonymous: show who chose it."
+      },
+      {
         "name": "react",
         "type": "message: KunChatMessage, reaction: string | null",
         "description": "Set the viewer's reaction on a message, or remove it (null)."
@@ -1891,6 +1906,11 @@
         "name": "user-click",
         "type": "userId: string, event: MouseEvent",
         "description": "A sender's avatar or name was clicked."
+      },
+      {
+        "name": "vote",
+        "type": "message: KunChatMessage, optionIds: number[]",
+        "description": "An answer to a poll: the chosen option ids, empty to take it back. Show it by updating `message.poll`."
       }
     ],
     "slots": [

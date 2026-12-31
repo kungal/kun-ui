@@ -114,6 +114,19 @@
       "indexed": "置顶消息 #{index}",
       "unpin": "取消置顶"
     },
+    "chatPoll": {
+      "label": "投票",
+      "anonymous": "匿名投票",
+      "public": "公开投票",
+      "multiple": "多选",
+      "closed": "已结束",
+      "voters": "{count} 人已投票",
+      "noVoters": "还没有人投票",
+      "vote": "投票",
+      "retract": "撤回投票",
+      "result": "{text}，{percent}%，{count} 票",
+      "chosen": "你选了这一项"
+    },
     "chatReactions": {
       "search": "搜索表情",
       "recent": "最近使用",

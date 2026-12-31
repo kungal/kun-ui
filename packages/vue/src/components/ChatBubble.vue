@@ -13,6 +13,7 @@ import {
 import KunIcon from './Icon.vue'
 import KunImage from './Image.vue'
 import KunLightbox from './Lightbox.vue'
+import KunChatPoll from './ChatPoll.vue'
 import KunChatReactionChips from './ChatReactionChips.vue'
 import KunChatStatusIcon from './ChatStatusIcon.vue'
 import KunChatText from './ChatText.vue'
@@ -64,6 +65,10 @@ const emit = defineEmits<{
   /** "Forwarded from …" was clicked: open the original message, or the
    *  profile. */
   'forward-click': [from: KunChatForwardFrom, event: MouseEvent]
+  /** An answer to a poll: the chosen option ids, empty to take it back. */
+  vote: [message: KunChatMessage, optionIds: number[]]
+  /** A result was clicked in a poll that is not anonymous: show who chose it. */
+  'poll-voters': [message: KunChatMessage, optionId: number]
   /** The failed-status button was clicked. */
   retry: []
   /** A photo was clicked (index into the album). Fires with `lightbox` on
@@ -123,6 +128,7 @@ const sticker = computed(() => {
 })
 
 const hasText = computed(() => !!props.message.text && !sticker.value)
+const poll = computed(() => props.message.poll ?? null)
 const mediaOnly = computed(() => photos.value.length > 0 && !hasText.value)
 
 // A lone photo keeps its shape within bounds: at most 320 × 420 CSS px, at
@@ -162,6 +168,7 @@ const album = computed(() => {
 const bubbleStyle = computed(() => {
   if (single.value) return { width: `${single.value.width}px`, maxWidth: 'var(--kun-chat-bubble-max, 100%)' }
   if (album.value) return { width: `${ALBUM_W}px`, maxWidth: 'var(--kun-chat-bubble-max, 100%)' }
+  if (poll.value) return { width: '20rem', maxWidth: 'var(--kun-chat-bubble-max, 85%)' }
   return undefined
 })
 
@@ -196,6 +203,8 @@ const reply = computed(() => {
     omitted: false,
   }
 })
+// The preview the server embeds does not say its target is a poll.
+const replyPoll = computed(() => !!reply.value && !!props.resolveMessage?.(reply.value.seq)?.poll)
 const replySender = computed(() =>
   reply.value ? resolveKunChatUser(users.value, reply.value.sender_id, t) : null
 )
@@ -436,6 +445,7 @@ const mediaMetaClass =
         {{ t('chat.omittedMessage') }}
       </span>
       <span v-else class="text-foreground/80 block max-w-full truncate [:where(&)_*]:text-inherit">
+        <KunIcon v-if="replyPoll" name="lucide:chart-column" class="mr-1 text-xs" />
         <KunChatText
           v-if="quote || reply.text"
           :text="quote ? quote.text : reply.text"
@@ -583,18 +593,18 @@ const mediaMetaClass =
     </div>
 
     <!-- Text, with the meta tucked into its last line -->
-    <div v-if="hasText" class="relative px-3 pt-1.5 pb-1.5">
+    <div v-if="hasText" :class="cn('relative px-3 pt-1.5', poll ? 'pb-0.5' : 'pb-1.5')">
       <KunChatText
         :text="message.text"
         :entities="message.entities"
-        class="inline"
+        :class="cn('inline', poll && 'font-semibold')"
         @mention="(id, e) => emit('mention', id, e)"
         @link="(url, e) => emit('link', url, e)"
       />
       <!-- An invisible twin of the meta at the end of the text reserves its
            room on the last line; the real one sits in the corner over it. -->
       <span
-        v-if="!hasChips"
+        v-if="!hasChips && !poll"
         aria-hidden="true"
         class="invisible ml-2 inline-flex items-center gap-1 text-[11px]"
       >
@@ -604,6 +614,27 @@ const mediaMetaClass =
         <KunIcon v-if="own && status" name="lucide:check-check" class="text-sm" />
       </span>
     </div>
+
+    <KunChatPoll
+      v-if="poll"
+      :poll="poll"
+      :tinted="own"
+      :disabled="disabled || message.seq <= 0"
+      @vote="(ids) => emit('vote', message, ids)"
+      @voters="(id) => emit('poll-voters', message, id)"
+    >
+      <span
+        v-if="!hasChips"
+        :class="cn('ml-auto inline-flex items-center gap-1 text-[11px] [:where(&)_*]:text-inherit', metaClass)"
+      >
+        <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
+          <KunIcon name="lucide:timer" />
+        </span>
+        <span v-if="message.edited_at">{{ t('chat.edited') }}</span>
+        <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
+        <KunChatStatusIcon v-if="own && tick" :status="tick" class="text-sm" />
+      </span>
+    </KunChatPoll>
 
     <KunChatReactionChips
       v-if="hasChips"
@@ -631,7 +662,7 @@ const mediaMetaClass =
 
     <!-- Meta in the corner, over the reserved room -->
     <span
-      v-if="hasText && !hasChips"
+      v-if="hasText && !hasChips && !poll"
       :class="cn('absolute right-2.5 bottom-1.5 inline-flex items-center gap-1 text-[11px] [:where(&)_*]:text-inherit', metaClass)"
     >
       <span v-if="message.expires_at" role="img" :aria-label="t('chat.expires')" class="inline-flex">
