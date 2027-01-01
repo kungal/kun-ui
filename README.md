@@ -75,7 +75,7 @@ radius, same variant matrix.
 | --- | --- | --- |
 | [`@kungal/ui-tokens`](./packages/ui-tokens) | Tailwind v4 design tokens (CSS) | ✅ landed |
 | [`@kungal/ui-core`](./packages/ui-core) | framework-agnostic TS foundation | ✅ landed |
-| [`@kungal/ui-vue`](./packages/vue) | pure Vue 3 components (Nuxt-decoupled) | ✅ **P1 complete.** The component list lives in [`docs/INTEGRATION.md` §12](./docs/INTEGRATION.md#12-component-reference), generated from `KUN_COMPONENT_NAMES` — a copy here went 18 names stale. |
+| [`@kungal/ui-vue`](./packages/vue) | pure Vue 3 components (Nuxt-decoupled) | ✅ **P1 complete.** The component list lives in [`docs/INTEGRATION.md` §12](./docs/INTEGRATION.md#12-component-reference-90), generated from `KUN_COMPONENT_NAMES` — a copy here went 18 names stale. |
 | [`@kungal/ui-nuxt`](./packages/nuxt) | Nuxt Layer wrapper (auto-imports + NuxtLink/@nuxt/icon injection) | ✅ landed (P2) |
 | `@kungal/ui-react` | React components on Ark UI | ⏳ planned (P3/P4) |
 
