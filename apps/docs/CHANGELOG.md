@@ -1,5 +1,15 @@
 # @kungal/docs
 
+## 0.0.193
+
+### Patch Changes
+
+- Updated dependencies [674ebac]
+  - @kungal/ui-vue@2.71.0
+  - @kungal/ui-nuxt@2.71.0
+  - @kungal/ui-tokens@2.71.0
+  - @kungal/ui-core@2.71.0
+
 ## 0.0.192
 
 ### Patch Changes
