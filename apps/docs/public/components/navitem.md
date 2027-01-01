@@ -127,7 +127,7 @@ const open = (key: string) => {
 | `label` * | `string` | — | The destination's name, shown under or beside the icon. |
 | `className` | `string` | `""` | Extra classes for the underlying KunButton, merged last so yours win. |
 | `color` | `KunUIColor` | `"primary"` | Colour of the current item. Every other item stays neutral. |
-| `current` | `boolean` | `false` | Marks the page the user is on: the item turns `flat` in `color`, and says so to assistive technology with `aria-current="page"`. KunUI does not read the route; the app decides which item is current. |
+| `current` | `boolean` | `false` | Marks the page the user is on: the item turns `flat` in `color`, or, `stacked`, a pill in `color` marks its icon. It says so to assistive technology with `aria-current="page"`. KunUI does not read the route; the app decides which item is current. |
 | `disabled` | `boolean` | `false` | Blocks clicks and navigation and dims the item. |
 | `href` | `string` | `""` | Where the item goes. It renders as a link, through the configured link component; without it the item is a button and `click` is the action. |
 | `icon` | `string` | `""` | Iconify name of the icon, e.g. `lucide:compass`. The `#icon` slot replaces it — wrap the icon in a `KunBadge` there to show an unread count on it. |

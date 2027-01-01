@@ -109,22 +109,29 @@ const sizeClass = computed(() => sizeClassMap[props.size])
 // dialog that is open in the SSR markup would ship centred and snap to the
 // bottom on hydration. Static classes render the same on both sides.
 //
-// The tighter mobile gap (`p-1`) is what makes a sheet read as a sheet rather
-// than a card that happens to be low; `md:p-3` restores the desktop inset.
+// The sheet runs to the bottom and side edges. It used to stand a `p-1` and
+// the home indicator's inset above them, and the page showed through below it.
 const placementClassMap: Record<KunModalPlacement, string> = {
-  auto: 'items-end p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:items-center md:p-3',
+  auto: 'items-end pt-1 md:items-center md:p-3',
   center: 'items-center p-3',
   top: 'items-start p-3',
 }
 const overlayClass = computed(() => [
   placementClassMap[props.placement],
+  props.placement === 'auto' && !props.withContainer
+    ? 'max-md:p-1 max-md:pb-[max(0.25rem,env(safe-area-inset-bottom))]'
+    : '',
   props.scrollBehavior === 'outside' ? 'overflow-y-auto overscroll-contain' : '',
 ])
 
 // Below `md` an `auto` panel spans the full width like a sheet. `min-w-0` lifts
-// the 20rem floor, which on its own overflows a 320px-wide phone.
+// the 20rem floor, which on its own overflows a 320px-wide phone. The solid
+// shadow is the sheet's own colour under it: an upward drag moves the panel by
+// up to RUBBER_BAND_LIMIT, which bared the page below.
 const panelPlacementClass = computed(() =>
-  props.placement === 'auto' ? 'max-md:w-full max-md:min-w-0' : ''
+  props.placement === 'auto'
+    ? 'max-md:w-full max-md:max-w-none max-md:min-w-0 max-md:rounded-b-none max-md:pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] max-md:shadow-[0_2rem_0_0_var(--color-content1),var(--shadow-kun-lg)]'
+    : ''
 )
 
 // `min(Ndvh, 100%)`: Ndvh is the design cap and wins in the ordinary case (the
@@ -472,9 +479,9 @@ onUnmounted(() => {
             cn(
               'kun-modal-panel bg-content1 scrollbar-hide shadow-kun-lg kun-backdrop relative mx-auto min-w-80 p-6 focus:outline-none',
               sizeClass,
+              roundedClass,
               panelPlacementClass,
               panelScrollClass,
-              roundedClass,
               innerClassName
             )
           "

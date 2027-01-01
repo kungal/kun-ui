@@ -594,9 +594,10 @@ export interface KunNavItemProps {
   /** Where the item goes. It renders as a link, through the configured link
    *  component; without it the item is a button and `click` is the action. */
   href?: string
-  /** Marks the page the user is on: the item turns `flat` in `color`, and
-   *  says so to assistive technology with `aria-current="page"`. KunUI does
-   *  not read the route; the app decides which item is current. */
+  /** Marks the page the user is on: the item turns `flat` in `color`, or,
+   *  `stacked`, a pill in `color` marks its icon. It says so to assistive
+   *  technology with `aria-current="page"`. KunUI does not read the route; the
+   *  app decides which item is current. */
   current?: boolean
   /** Icon over label, as a rail or a bottom bar draws a destination. Off,
    *  the icon sits beside the label, as a sidebar row draws it. */

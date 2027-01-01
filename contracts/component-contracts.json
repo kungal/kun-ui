@@ -4229,7 +4229,7 @@
           "type": "boolean",
           "required": false,
           "default": "false",
-          "description": "Marks the page the user is on: the item turns `flat` in `color`, and says so to assistive technology with `aria-current=\"page\"`. KunUI does not read the route; the app decides which item is current."
+          "description": "Marks the page the user is on: the item turns `flat` in `color`, or, `stacked`, a pill in `color` marks its icon. It says so to assistive technology with `aria-current=\"page\"`. KunUI does not read the route; the app decides which item is current."
         },
         {
           "name": "disabled",
